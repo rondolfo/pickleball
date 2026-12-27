@@ -25,9 +25,10 @@ object Manual {
         SecaoManual(
             "Starting a game",
             listOf(
-                "Tap the gear at the bottom right, then New game.",
-                "Pick the four players and choose which side serves first. You can also play with no names at all.",
-                "The top slot of each team is whoever starts on the right, and that is who serves first. Swap positions fixes it without picking both again.",
+                "Tap the gear at the bottom right, then New game. The next four are already filled in.",
+                "To change someone, tap one person and then the other: they swap, whether they are on court or sitting out. No need to clear anything first.",
+                "The top slot of each team is whoever starts on the right, and that is who serves first.",
+                "Tap who serves first and the game starts. Until then the game on court is not touched.",
                 "Games go to 11, win by 2, traditional doubles scoring: only the serving team scores."
             )
         ),
@@ -59,6 +60,7 @@ object Manual {
                 "The name of the new server is announced whenever the serve changes hands.",
                 "Undo says the score that counts again. At the end of the game the voice says who won.",
                 "Tap the small call at the bottom to repeat the last announcement.",
+                "Too slow or too fast? Gear, then Voice speed. Each tap moves to the next speed and speaks a sample.",
                 "If a language is missing, install it in Android settings under Text to speech."
             )
         ),
@@ -72,12 +74,15 @@ object Manual {
             )
         ),
         SecaoManual(
-            "Rotation",
+            "Who plays next",
             listOf(
-                "Gear, then Rotation. Mark who is here today.",
-                "The suggestion favours whoever has waited longest, avoids repeating partners and avoids repeating opponents.",
-                "Shuffle varies the pairing but still respects who is waiting.",
-                "Use this to start the next game with the suggested four."
+                "The first time you open the app each day it asks who is here. Tap the photos, or Same as last time. Four people are enough to start.",
+                "When a game ends, the next one is already on the screen and the voice says it: who plays, against whom, and who sits out.",
+                "Whoever played least today plays next. Among those tied, it picks the pairs that repeated the least.",
+                "Another suggestion changes the pairs without taking anyone's turn.",
+                "Someone arrived late or left? Open Who is here today and tap the photo. A late arrival joins level with whoever played least.",
+                "Today's games shows how many each person played, who has not played, and how many times each two were partners.",
+                "A game stopped before 8 points in total does not count as played."
             )
         ),
         SecaoManual(
@@ -101,7 +106,7 @@ object Manual {
         SecaoManual(
             "Backup",
             listOf(
-                "Gear, then Backup. One file with players, photos, matches and rotation memory.",
+                "Gear, then Backup. One file with players, photos, matches and today's list.",
                 "Save it somewhere safe once you have entered everyone.",
                 "Updating the app never erases data. Uninstalling does."
             )
@@ -129,9 +134,10 @@ object Manual {
         SecaoManual(
             "Comecar um jogo",
             listOf(
-                "Toque na engrenagem no canto inferior direito e escolha Novo game.",
-                "Escolha os quatro jogadores e quem saca primeiro. Tambem da para jogar sem nome nenhum.",
-                "A vaga de cima de cada dupla e quem comeca na direita, e e quem saca primeiro. Trocar posicoes conserta sem escolher os dois de novo.",
+                "Toque na engrenagem no canto inferior direito e escolha Novo game. Os quatro proximos ja aparecem preenchidos.",
+                "Para mudar alguem, toque em uma pessoa e depois na outra: as duas trocam, esteja ela na quadra ou de fora. Nao precisa limpar nada antes.",
+                "A vaga de cima de cada dupla e quem comeca na direita, e e quem saca primeiro.",
+                "Toque em quem saca primeiro e o jogo comeca. Ate la, o jogo que esta em quadra nao muda.",
                 "Game ate 11, com vantagem de 2, no formato tradicional: so pontua quem saca."
             )
         ),
@@ -163,6 +169,7 @@ object Manual {
                 "O nome de quem assume o saque e anunciado sempre que o saque muda de dupla.",
                 "O desfazer fala o placar que voltou a valer. No fim do game, a voz diz quem ganhou.",
                 "Toque na chamada pequena do rodape para repetir o ultimo anuncio.",
+                "Lenta ou rapida demais? Engrenagem e depois Velocidade da voz. Cada toque passa para a proxima e fala um exemplo.",
                 "Se faltar algum idioma, instale nas configuracoes do Android, em conversao de texto em fala."
             )
         ),
@@ -176,12 +183,15 @@ object Manual {
             )
         ),
         SecaoManual(
-            "Rodizio",
+            "Quem joga a seguir",
             listOf(
-                "Engrenagem e depois Rodizio. Marque quem esta presente hoje.",
-                "A sugestao prioriza quem esperou mais, evita repetir parceiro e evita repetir adversario.",
-                "Sortear varia a montagem mas continua respeitando quem esta esperando.",
-                "Use para comecar o proximo jogo ja com os quatro sugeridos."
+                "Na primeira vez que o aplicativo abre no dia, ele pergunta quem esta aqui. Toque nas fotos, ou em Os mesmos da ultima vez. Com quatro pessoas ja da para comecar.",
+                "Quando um jogo acaba, o proximo ja esta na tela e a voz avisa: quem joga, contra quem, e quem fica de fora.",
+                "Joga quem jogou menos hoje. Entre os empatados, entram as duplas que menos se repetiram.",
+                "Outra sugestao muda as duplas sem tirar a vez de ninguem.",
+                "Alguem chegou depois ou foi embora? Abra Quem esta aqui hoje e toque na foto. Quem chega tarde entra empatado com quem jogou menos.",
+                "Jogos de hoje mostra quantos jogos cada um fez, quem ainda nao jogou, e quantas vezes cada dois foram dupla.",
+                "Jogo interrompido antes de 8 pontos somados nao conta como jogado."
             )
         ),
         SecaoManual(
@@ -205,7 +215,7 @@ object Manual {
         SecaoManual(
             "Backup",
             listOf(
-                "Engrenagem e depois Backup. Um arquivo unico com jogadores, fotos, partidas e a memoria do rodizio.",
+                "Engrenagem e depois Backup. Um arquivo unico com jogadores, fotos, partidas e a lista de hoje.",
                 "Guarde num lugar seguro depois de cadastrar todo mundo.",
                 "Atualizar o aplicativo nunca apaga os dados. Desinstalar apaga."
             )

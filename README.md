@@ -36,15 +36,7 @@ O mapeamento do controle e configuravel. A captura de tecla do modo de teste mos
 
 ## Rodizio
 
-Uma quadra, sem nivel. A sugestao respeita tres prioridades, nesta ordem:
-
-1. quem esperou mais entra primeiro
-2. evitar repetir parceiro
-3. evitar repetir os mesmos adversarios
-
-O desempate considera tambem o total de jogos. Sem isso os mesmos jogadores ganhavam a ordem fixa e nunca saiam de quadra. Simulado com 5, 6 e 7 presentes ao longo de 10 rodadas: distribuicao equilibrada e ninguem fora duas rodadas seguidas.
-
-A opcao de sortear tambem respeita quem esta esperando, variando apenas a montagem.
+Refeito na versao 1.2. A descricao completa esta no fim deste arquivo.
 
 ## Jogadores e partidas
 
@@ -89,7 +81,7 @@ Tres caminhos em cascata: endereco salvo da ultima vez, anuncio na rede local e 
 
 Arquivos JSON dentro do proprio aplicativo. Sem conta, sem login, sem nuvem, sem sincronizacao. Fotos reduzidas a 256 pixels.
 
-Backup e restauracao em Ajustes, Backup. Um arquivo unico com jogadores, fotos, partidas e a memoria do rodizio.
+Backup e restauracao em Ajustes, Backup. Um arquivo unico com jogadores, fotos, partidas e a lista de quem esta presente hoje.
 
 ## Assinatura
 
@@ -281,3 +273,33 @@ Mesmo placar, mesma correcao, mesma troca de parceiros com o dedo segurado na fo
 ### O relogio
 
 Nada mudou no relogio nesta versao. Nao precisa reinstalar.
+
+## Quem joga a seguir, na versao 1.2
+
+O historico do proprio grupo mostrou o problema: em 11 de 12 noites com cinco ou mais pessoas, a diferenca entre quem mais jogou e quem menos jogou foi de dois jogos ou mais. Numa delas, 8 contra 3.
+
+- Quem esta aqui hoje: tela com fotos, que abre sozinha no primeiro uso do dia. O dia vira as quatro da manha
+- Proximo jogo: aparece no fim de cada game e a voz anuncia. Tocar em duas pessoas troca uma pela outra, sem limpar vaga
+- Jogos de hoje: quantos jogos cada um fez, quem espera, e quantas vezes cada dois foram dupla
+- Voz com velocidade ajustavel, 1.3x de padrao, e atraso de 0,5 s em vez de 0,8 s
+
+### Regras do rodizio
+
+1. ninguem fica tres jogos seguidos de fora (com 11 ou mais pessoas, quatro)
+2. joga quem jogou menos hoje
+3. entre os empatados, a combinacao que menos repete dupla no dia
+4. depois, a que menos repete adversario
+
+As duplas mudam a cada jogo, quem ganha nao fica. Nivel de jogo nao entra na conta. Quem chega tarde entra empatado com quem jogou menos. Jogo parado antes de 8 pontos somados nao conta.
+
+O rodizio nao guarda memoria propria: tudo sai das partidas salvas do dia. A mesma regra existe em `core/.../Rodizio.kt` e em `docs/regras.js`. Nas simulacoes de 4 a 12 pessoas e 20 jogos, a diferenca entre quem mais e quem menos jogou nunca passou de um.
+
+### Correcoes
+
+- Mexer no proximo jogo nao altera mais o jogo que esta em quadra
+- O relogio recebe o nome novo logo depois de uma substituicao
+- O aviso de jogo em andamento so aparece quando ha mesmo um jogo em andamento
+- Reabrir o aplicativo depois de uma correcao de placar nao esquece mais quem esta com a bola
+- Na versao web, desfazer o ponto final e terminar de novo nao duplica a partida no historico
+
+O relogio nao muda nesta versao. Nao precisa reinstalar.

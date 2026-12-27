@@ -9,7 +9,13 @@ const T = {
     fim_game:"GAME OVER", ponto_de_jogo:"GAME POINT", venceu:"WINNER",
     desfazer:"undo", travado:"locked, tap to unlock", destravado:"unlocked, tap to lock",
     menu:"Settings", novo_game:"New game", inverter:"Swap sides",
-    substituir:"Substitute a player", corrigir:"Fix the score", rodizio:"Rotation",
+    substituir:"Substitute a player", corrigir:"Fix the score", quem_esta:"Who is here today?",
+    aqui_hoje:"here today", mesmos:"Same as last time", proximo_jogo:"Next game",
+    fora:"SITTING OUT", banco:"NOT PLAYING THIS ONE", outra:"Another suggestion",
+    anunciar:"Say it out loud", dica_troca:"Tap two people to swap them.",
+    dica_escolha:"Now tap who takes this place.", quadro_dia:"Today's games",
+    juntos:"TIMES AS PARTNERS TODAY", nao_jogou:"has not played", um_jogo:"game",
+    espera_curta:"out for", contra:"against", comecar:"Start",
     jogadores:"Players", historico:"Match history", ranking:"Leaderboard",
     idioma_tela:"Screen language", side_out:'Say "side out"', backup:"Backup",
     manual:"How to use", fechar:"Close", salvar:"Save", excluir:"Delete",
@@ -29,10 +35,9 @@ const T = {
     saldo:"diff", duracao:"Duration", minutos:"min", rallies:"Total rallies",
     rallies_ganhos:"Rallies won", rallies_recebendo:"Rallies won while receiving",
     turnos_secos:"Service turns without scoring", maior_sequencia:"Longest point streak",
-    viradas:"Lead changes", presentes:"Here today", sugestao:"Suggested next game",
-    aceitar:"Use this", sortear:"Shuffle", esperando:"waiting", rodadas:"rounds",
+    viradas:"Lead changes",
     precisa_quatro:"Mark at least four people as here today.",
-    confirmar_novo:"Start a new game? The current score will be lost.",
+    confirmar_novo:"Start a new game? The one in progress will be kept as unfinished.",
     aviso_correcao:"Fixing the score restarts the log from here, so undo will not go back past this point.",
     aviso_backup:"The backup holds players, matches and rotation. Save it somewhere safe after you enter everyone. Restoring replaces what is on this device.",
     backup_ok:"Done.", backup_erro:"That file could not be read.",
@@ -42,7 +47,7 @@ const T = {
     sugerida:"suggested", sem_vozes:"No voice installed for this language on this device.",
     com_a_bola:"Has the ball", vaga_a:"Started right", vaga_b:"Started left",
     comeca_direita:"STARTS ON THE RIGHT", comeca_esquerda:"STARTS ON THE LEFT",
-    trocar_posicao:"Swap positions", saca_quem_direita:"Whoever starts on the right serves first"
+    saca_quem_direita:"Whoever starts on the right serves first"
   },
   pt: {
     esquerda:"ESQUERDA", direita:"DIREITA", sacador:"SACADOR",
@@ -51,7 +56,13 @@ const T = {
     desfazer:"desfazer", travado:"travado, toque para destravar",
     destravado:"destravado, toque para travar",
     menu:"Ajustes", novo_game:"Novo game", inverter:"Inverter lados",
-    substituir:"Substituir jogador", corrigir:"Corrigir o placar", rodizio:"Rodizio",
+    substituir:"Substituir jogador", corrigir:"Corrigir o placar", quem_esta:"Quem esta aqui hoje?",
+    aqui_hoje:"aqui hoje", mesmos:"Os mesmos da ultima vez", proximo_jogo:"Proximo jogo",
+    fora:"FICA DE FORA", banco:"NAO JOGA ESTE", outra:"Outra sugestao",
+    anunciar:"Falar em voz alta", dica_troca:"Toque em duas pessoas para trocar uma pela outra.",
+    dica_escolha:"Agora toque em quem fica neste lugar.", quadro_dia:"Jogos de hoje",
+    juntos:"VEZES COMO DUPLA HOJE", nao_jogou:"ainda nao jogou", um_jogo:"jogo",
+    espera_curta:"fora ha", contra:"contra", comecar:"Comecar",
     jogadores:"Jogadores", historico:"Historico de partidas", ranking:"Ranking",
     idioma_tela:"Idioma da tela", side_out:'Falar "side out"', backup:"Backup",
     manual:"Como usar", fechar:"Fechar", salvar:"Salvar", excluir:"Excluir",
@@ -71,10 +82,9 @@ const T = {
     saldo:"saldo", duracao:"Duracao", minutos:"min", rallies:"Total de rallies",
     rallies_ganhos:"Rallies ganhos", rallies_recebendo:"Rallies ganhos recebendo",
     turnos_secos:"Turnos de saque sem pontuar", maior_sequencia:"Maior sequencia de pontos",
-    viradas:"Viradas no placar", presentes:"Presentes hoje", sugestao:"Proximo jogo sugerido",
-    aceitar:"Usar esta", sortear:"Sortear", esperando:"esperando", rodadas:"rodadas",
+    viradas:"Viradas no placar",
     precisa_quatro:"Marque pelo menos quatro pessoas como presentes.",
-    confirmar_novo:"Comecar um novo game? O placar atual sera perdido.",
+    confirmar_novo:"Comecar um novo game? O que esta em andamento fica salvo como incompleto.",
     aviso_correcao:"Corrigir o placar reinicia o log a partir daqui, entao o desfazer nao volta alem deste ponto.",
     aviso_backup:"O backup guarda jogadores, partidas e rodizio. Guarde num lugar seguro depois de cadastrar todo mundo. Restaurar substitui o que esta neste aparelho.",
     backup_ok:"Pronto.", backup_erro:"Nao foi possivel ler esse arquivo.",
@@ -84,7 +94,7 @@ const T = {
     sugerida:"sugerida", sem_vozes:"Nenhuma voz deste idioma instalada neste aparelho.",
     com_a_bola:"Com a bola", vaga_a:"Comecou na direita", vaga_b:"Comecou na esquerda",
     comeca_direita:"COMECA NA DIREITA", comeca_esquerda:"COMECA NA ESQUERDA",
-    trocar_posicao:"Trocar posicoes", saca_quem_direita:"Saca primeiro quem comeca na direita"
+    saca_quem_direita:"Saca primeiro quem comeca na direita"
   }
 };
 const t = (k) => (T[P.idiomaUi] && T[P.idiomaUi][k]) || T.en[k] || k;
@@ -104,9 +114,17 @@ const gravar = (chave, valor) => {
 
 let jogadores = ler(CHAVES.jogadores, []);
 let partidas  = ler(CHAVES.partidas, []);
-let rodizio   = ler(CHAVES.rodizio, { rodada:0, ultima:{}, jogos:{}, parceiro:{}, adversarios:{}, presentes:[] });
+// O formato antigo nao tinha dia. Dele so se aproveita quem estava marcado,
+// que vira a sugestao de "os mesmos da ultima vez".
+const lerSessao = (o) => (o && o.dia
+  ? { ...sessaoNova(o.dia), ...o }
+  : sessaoNova("", (o && o.presentes) || []));
+let sessao    = lerSessao(ler(CHAVES.rodizio, null));
 let P         = ler(CHAVES.prefs, { idiomaUi:"en", idiomaVoz:"en", sideOut:false, travado:false });
-if (P.velocidade === undefined) P.velocidade = 1.15;
+// A fala ficou mais rapida na 1.2. Quem nunca mexeu na velocidade ainda tem o
+// padrao antigo guardado, e passa para o novo uma vez so.
+if (P.velocidade === undefined || (P.velocidade === 1.15 && !P.vozRapida)) P.velocidade = 1.3;
+P.vozRapida = true;
 if (P.vozEn === undefined) P.vozEn = null;
 if (P.vozPt === undefined) P.vozPt = null;
 
@@ -120,7 +138,8 @@ let atual = ler(CHAVES.atual, null) || partidaVazia();
 
 const salvarAtual   = () => gravar(CHAVES.atual, atual);
 const salvarTudo    = () => { gravar(CHAVES.jogadores, jogadores); gravar(CHAVES.partidas, partidas);
-                              gravar(CHAVES.rodizio, rodizio); gravar(CHAVES.prefs, P); salvarAtual(); };
+                              salvarSessao(); gravar(CHAVES.prefs, P); salvarAtual(); };
+const salvarSessao  = () => gravar(CHAVES.rodizio, sessao);
 
 // ---------- estado do jogo ----------
 const baseAtual = () => atual.base || estadoInicial(atual.primeiroSaque);
@@ -195,7 +214,7 @@ function falarAgora(texto) {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(texto);
     u.lang = P.idiomaVoz === "pt" ? "pt-BR" : "en-US";
-    u.rate = P.velocidade || 1.15;
+    u.rate = P.velocidade || 1.3;
     const escolhida = vozEscolhida(P.idiomaVoz);
     if (escolhida) u.voice = escolhida;
     speechSynthesis.speak(u);
@@ -219,8 +238,11 @@ const termo = (k) => {
 };
 
 // "Mike and Sarah" para a voz: o "&" da tela vira palavra no idioma da voz.
-const nomesFalados = (lado) => (lado === ESQ ? atual.duplaEsq : atual.duplaDir)
-  .map(curto).filter(Boolean).join(P.idiomaVoz === "pt" ? " e " : " and ");
+const nomesDosIds = (ids) => ids.map(curto).filter(Boolean).join(P.idiomaVoz === "pt" ? " e " : " and ");
+const nomesFalados = (lado) => nomesDosIds(lado === ESQ ? atual.duplaEsq : atual.duplaDir);
+const fraseDoProximo = (f) => (P.idiomaVoz === "pt"
+  ? `Próximo jogo: ${nomesDosIds(f.esq)} contra ${nomesDosIds(f.dir)}`
+  : `Next game: ${nomesDosIds(f.esq)} against ${nomesDosIds(f.dir)}`);
 const chamadaFalada = (e) => `${pontosSacador(e)}, ${pontosRecebedor(e)}, ${e.sacador}`;
 const anuncioDeSacador = (nome) => (P.idiomaVoz === "pt" ? `saque de ${nome}` : `${nome} to serve`);
 
@@ -229,7 +251,7 @@ const anuncioDeSacador = (nome) => (P.idiomaVoz === "pt" ? `saque de ${nome}` : 
 function agendarFala(texto) {
   ultimaFala = texto;
   clearTimeout(vozPendente);
-  vozPendente = setTimeout(() => { vozPendente = null; falarAgora(texto); }, 800);
+  vozPendente = setTimeout(() => { vozPendente = null; falarAgora(texto); }, 500);
 }
 
 function anunciar(anterior, novo) {
@@ -254,7 +276,8 @@ function anunciar(anterior, novo) {
     if (pontoDeJogo(novo)) partes.push(termo("game_point"));
   }
   // atraso curto: se o ponto for desfeito, o placar errado nunca e falado
-  agendarFala(partes.join(", "));
+  const proximo = novo.encerrado ? opcoes[opcaoAtual] : null;
+  agendarFala(partes.join(", ") + (proximo ? ". " + fraseDoProximo(proximo) : ""));
 }
 
 // Correcao manual ou troca de parceiros: fala o placar e quem saca.
@@ -434,6 +457,7 @@ function bolaHtml(d) {
 const semMovimento = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function bolaParada(q, comPulo) {
+  cancelAnimationFrame(animacaoBola);
   const efeitos = $("efeitos");
   efeitos.innerHTML = "";
   if (!q.sacador) return;
@@ -523,10 +547,11 @@ function marcarPonto(lado) {
 
   atual.eventos.push({ id: String(agora), vencedor: lado, ts: agora });
   const novo = estado();
-  anunciar(anterior, novo);
   salvarAtual();
   desenhar();
+  // encerra antes de falar: a fala do fim ja diz quem joga a seguir
   if (novo.encerrado) encerrarPartida();
+  anunciar(anterior, novo);
 }
 
 // Desfazer fala o placar que voltou a valer, a nao ser que o ponto desfeito
@@ -564,27 +589,42 @@ function trocarParceiros(lado) {
   desenhar();
 }
 
+// Desfazer o ponto final e terminar de novo grava a mesma partida outra vez.
+// Pelo id ela substitui a anterior em vez de aparecer duas vezes no historico.
+function guardarPartida() {
+  const copia = JSON.parse(JSON.stringify(atual));
+  const i = partidas.findIndex((p) => p.id === copia.id);
+  if (i >= 0) partidas[i] = copia; else partidas.push(copia);
+  gravar(CHAVES.partidas, partidas);
+}
+
+const emAndamento = () => (atual.eventos.length > 0 || !!atual.base) && !estado().encerrado;
+
 function encerrarPartida() {
   atual.fim = Date.now();
   atual.completa = true;
-  partidas.push(JSON.parse(JSON.stringify(atual)));
-  gravar(CHAVES.partidas, partidas);
+  guardarPartida();
+  salvarAtual();
+  calcularSugestoes();
   mostrarResultado(atual, true);
 }
 
 function novoGame(saqueInicial) {
-  if (atual.eventos.length && !atual.completa) {
-    partidas.push(JSON.parse(JSON.stringify(atual)));
-    gravar(CHAVES.partidas, partidas);
-  }
+  if (emAndamento()) { atual.completa = false; atual.fim = null; guardarPartida(); }
   clearTimeout(vozPendente);
-  const duplaEsq = atual.duplaEsq.slice();
-  const duplaDir = atual.duplaDir.slice();
+  vozPendente = null;
+  // So agora o rascunho vira o jogo: o anterior ja foi gravado acima com quem
+  // de fato estava jogando.
+  const duplaEsq = rascunho.slice(0, 2), duplaDir = rascunho.slice(2, 4);
   atual = partidaVazia();
   atual.primeiroSaque = saqueInicial;
   atual.duplaEsq = duplaEsq;
   atual.duplaDir = duplaDir;
   atual.escalacoes = [{ ts: Date.now(), esq: duplaEsq.slice(), dir: duplaDir.slice() }];
+  // quem entra em quadra esta presente, mesmo que ninguem tenha marcado
+  const jogos = jogosDoDia();
+  rascunho.filter(Boolean).forEach((id) => { sessao = Rodizio.chegou(sessao, id, jogos); });
+  salvarSessao();
   salvarAtual();
   desenhar();
 }
@@ -609,6 +649,7 @@ function inverterLados() {
 // ---------- telas ----------
 const abrir  = (id) => $(id).classList.add("aberta");
 const fechar = (id) => $(id).classList.remove("aberta");
+const aberta = (id) => $(id).classList.contains("aberta");
 document.querySelectorAll("[data-fechar]").forEach((b) =>
   b.addEventListener("click", () => fechar(b.dataset.fechar)));
 
@@ -624,24 +665,22 @@ function avatarHtml(j, tamanho) {
 
 function traduzirTelas() {
   const mapa = {
-    tMenu:"menu", tNovoJogo:"iniciar_jogo", tJogadores:"jogadores", tSeletor:"escolher_jogador",
-    tSubstituir:"quem_sai", tCorrigir:"corrigir", tRodizio:"rodizio", tHistorico:"historico",
+    tMenu:"menu", tNovoJogo:"proximo_jogo", tJogadores:"jogadores", tSeletor:"escolher_jogador",
+    tSubstituir:"quem_sai", tCorrigir:"corrigir", tPresenca:"quem_esta", tDia:"quadro_dia", tHistorico:"historico",
     tRanking:"ranking", tBackup:"backup", tManual:"manual", tResultado:"resultado",
     tQuemSaca:"quem_saca", tTirarFoto:"tirar_foto", tEscolherFoto:"escolher_foto",
     mNovoJogo:"novo_game", mInverter:"inverter", mSubstituir:"substituir", mCorrigir:"corrigir",
-    mRodizio:"rodizio", mJogadores:"jogadores", mHistorico:"historico", mRanking:"ranking",
+    mPresenca:"quem_esta", mDia:"quadro_dia", mJogadores:"jogadores", mHistorico:"historico", mRanking:"ranking",
     mIdiomaTela:"idioma_tela", mBackup:"backup", mManual:"manual", mVoz:"voz",
     btNovoJogador:"novo_jogador", btSalvarJogador:"salvar", btExcluirJogador:"excluir",
     btLimparSlot:"limpar", btAplicarCorrecao:"aplicar", btHoje:"hoje", btSempre:"sempre",
     btEmailSessao:"email_sessao", btCsv:"exportar", btEmailPartida:"enviar_email",
-    btNovoAposGame:"novo_game", tImportarBackup:"backup", tAvisoCorrecao:"aviso_correcao",
+    tImportarBackup:"backup", tAvisoCorrecao:"aviso_correcao",
     tAvisoBackup:"aviso_backup", tSacaQuemDireita:"saca_quem_direita"
   };
   for (const [id, chave] of Object.entries(mapa)) { const el = $(id); if (el) el.textContent = t(chave); }
   $("mSideOut").textContent = t("side_out") + "   " + (P.sideOut ? "ON" : "OFF");
   $("mIdiomaTela").textContent = t("idioma_tela") + "   " + P.idiomaUi.toUpperCase();
-  $("comecarEsq").textContent = t("esquerda");
-  $("comecarDir").textContent = t("direita");
   $("campoNome").placeholder = t("nome");
   $("campoApelido").placeholder = t("apelido");
   $("campoEmail").placeholder = t("email");
@@ -711,27 +750,36 @@ $("btSalvarJogador").addEventListener("click", () => {
   editando.apelido = $("campoApelido").value.trim();
   editando.email = $("campoEmail").value.trim();
   const i = jogadores.findIndex((j) => j.id === editando.id);
-  if (i >= 0) jogadores[i] = editando; else jogadores.push(editando);
+  if (i >= 0) jogadores[i] = editando; else {
+    jogadores.push(editando);
+    // cadastrado a partir da lista de presenca: e porque esta aqui
+    if (aberta("telaPresenca")) { sessao = Rodizio.chegou(sessao, editando.id, jogosDoDia()); salvarSessao(); }
+  }
   jogadores.sort((a, b) => a.nome.toLowerCase().localeCompare(b.nome.toLowerCase()));
   gravar(CHAVES.jogadores, jogadores);
   fechar("telaFormulario"); listarJogadores(); desenhar();
+  if (aberta("telaPresenca")) desenharPresenca();
 });
 
 $("btExcluirJogador").addEventListener("click", () => {
   if (!editando) return;
   jogadores = jogadores.filter((j) => j.id !== editando.id);
-  rodizio.presentes = rodizio.presentes.filter((id) => id !== editando.id);
+  sessao = Rodizio.saiu(sessao, editando.id, jogosDoDia());
   [atual.duplaEsq, atual.duplaDir].forEach((d) => {
     for (let i = 0; i < 2; i++) if (d[i] === editando.id) d[i] = null;
   });
-  gravar(CHAVES.jogadores, jogadores); gravar(CHAVES.rodizio, rodizio); salvarAtual();
+  gravar(CHAVES.jogadores, jogadores); salvarSessao(); salvarAtual();
   fechar("telaFormulario"); listarJogadores(); desenhar();
+  if (aberta("telaPresenca")) desenharPresenca();
 });
 
 // ---------- selecao de jogadores ----------
 function abrirSeletor(lado, posicao, excluir, aoEscolher) {
   slotAlvo = { lado, posicao, aoEscolher };
-  const disponiveis = jogadores.filter((j) => !(excluir || []).includes(j.id));
+  // quem esta aqui hoje aparece antes de quem nao veio
+  const veio = (j) => (sessao.presentes.includes(j.id) ? 0 : 1);
+  const disponiveis = jogadores.filter((j) => !(excluir || []).includes(j.id))
+    .sort((a, b) => veio(a) - veio(b));
   $("listaSeletor").innerHTML = disponiveis.length
     ? disponiveis.map((j) => `<button class="linha" data-sel="${j.id}">${avatarHtml(j)}<span>${j.nome}</span></button>`).join("")
     : `<p class="vazio">${t("sem_jogadores")}</p>`;
@@ -746,8 +794,8 @@ function escolherSlot(j) {
 $("btLimparSlot").addEventListener("click", () => escolherSlot(null));
 
 // A vaga de cima e quem comeca na quadra da direita: e dai que o aplicativo
-// tira quem saca. Na tela de novo jogo, o botao troca os dois de lugar.
-function slotsHtml(idContainer, duplaEsq, duplaDir, comTroca) {
+// tira quem saca.
+function slotsHtml(idContainer, duplaEsq, duplaDir) {
   const bloco = (titulo, dupla, lado) => `
     <div style="flex:1;min-width:200px">
       <div style="color:var(--verde);letter-spacing:2px;font-size:14px;margin-bottom:8px">${titulo}</div>
@@ -757,36 +805,9 @@ function slotsHtml(idContainer, duplaEsq, duplaDir, comTroca) {
           <button class="linha" data-slot="${lado}:${i}" style="border:1px solid var(--borda);border-radius:12px;padding:12px;margin-bottom:8px">
           ${j ? avatarHtml(j) : ""}<span>${j ? j.nome : "+ " + t("escolher_jogador")}</span></button>`;
       }).join("")}
-      ${comTroca && dupla[0] && dupla[1] ? `<button class="bt" data-trocar="${lado}">${t("trocar_posicao")}</button>` : ""}
     </div>`;
   $(idContainer).innerHTML = `<div style="display:flex;gap:16px;flex-wrap:wrap">
     ${bloco(t("esquerda"), duplaEsq, "E")}${bloco(t("direita"), duplaDir, "D")}</div>`;
-}
-
-function abrirNovoJogo() {
-  const render = () => {
-    slotsHtml("slotsNovo", atual.duplaEsq, atual.duplaDir, true);
-    $("slotsNovo").querySelectorAll("[data-trocar]").forEach((b) => {
-      b.addEventListener("click", () => {
-        const d = b.dataset.trocar === "E" ? atual.duplaEsq : atual.duplaDir;
-        const guarda = d[0]; d[0] = d[1]; d[1] = guarda;
-        salvarAtual(); render(); desenhar();
-      });
-    });
-    $("slotsNovo").querySelectorAll("[data-slot]").forEach((b) => {
-      b.addEventListener("click", () => {
-        const [lado, i] = b.dataset.slot.split(":");
-        const usados = atual.duplaEsq.concat(atual.duplaDir).filter(Boolean);
-        abrirSeletor(lado, +i, usados, (j) => {
-          const dupla = lado === "E" ? atual.duplaEsq : atual.duplaDir;
-          dupla[+i] = j ? j.id : null;
-          salvarAtual(); render(); desenhar();
-        });
-      });
-    });
-  };
-  render();
-  abrir("telaNovoJogo");
 }
 
 function abrirSubstituicao() {
@@ -802,6 +823,7 @@ function abrirSubstituicao() {
           dupla[+i] = j.id; // o placar nao muda: so a escalacao
           atual.escalacoes.push({ ts: Date.now(),
             esq: atual.duplaEsq.slice(), dir: atual.duplaDir.slice() });
+          sessao = Rodizio.chegou(sessao, j.id, jogosDoDia()); salvarSessao();
           salvarAtual(); render(); desenhar();
         });
       });
@@ -866,104 +888,236 @@ function abrirCorrecao() {
   abrir("telaCorrigir");
 }
 
-// ---------- rodizio ----------
-function sugerirRodizio(embaralhar) {
-  const presentes = rodizio.presentes.filter((id) => acharJogador(id));
-  if (presentes.length < 4) return null;
-  // quem esperou mais entra primeiro; total de jogos desempata para
-  // ninguem monopolizar a quadra
-  const ordenados = presentes.slice().sort((a, b) => {
-    const ua = rodizio.ultima[a] ?? -1, ub = rodizio.ultima[b] ?? -1;
-    if (ua !== ub) return ua - ub;
-    const ja = rodizio.jogos[a] || 0, jb = rodizio.jogos[b] || 0;
-    if (ja !== jb) return ja - jb;
-    return embaralhar ? Math.random() - 0.5 : a.localeCompare(b);
-  });
-  const q = ordenados.slice(0, 4);
-  const montagens = [[[q[0],q[1]],[q[2],q[3]]], [[q[0],q[2]],[q[1],q[3]]], [[q[0],q[3]],[q[1],q[2]]]];
-  const avaliadas = montagens.map(([esq, dir]) => {
-    let custo = 0;
-    if (rodizio.parceiro[esq[0]] === esq[1]) custo += 10;
-    if (rodizio.parceiro[dir[0]] === dir[1]) custo += 10;
-    esq.forEach((j) => { const ant = rodizio.adversarios[j] || [];
-      custo += dir.filter((d) => ant.includes(d)).length; });
-    return { esq, dir, custo };
-  });
-  const menor = Math.min(...avaliadas.map((a) => a.custo));
-  const opcoes = avaliadas.filter((a) => a.custo === menor);
-  return embaralhar ? opcoes[Math.floor(Math.random() * opcoes.length)] : opcoes[0];
+// ---------- o dia: quem esta aqui, proximo jogo e quadro ----------
+// Dia de jogo vira as quatro da manha, para uma noite que passa da meia-noite
+// continuar sendo a mesma noite.
+function diaDeJogo(ms) {
+  const d = new Date(ms - 4 * 3600 * 1000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-function registrarRodizio(f) {
-  rodizio.rodada += 1;
-  f.esq.concat(f.dir).forEach((j) => {
-    rodizio.ultima[j] = rodizio.rodada;
-    rodizio.jogos[j] = (rodizio.jogos[j] || 0) + 1;
-  });
-  rodizio.parceiro[f.esq[0]] = f.esq[1]; rodizio.parceiro[f.esq[1]] = f.esq[0];
-  rodizio.parceiro[f.dir[0]] = f.dir[1]; rodizio.parceiro[f.dir[1]] = f.dir[0];
-  f.esq.forEach((j) => rodizio.adversarios[j] = f.dir.slice());
-  f.dir.forEach((j) => rodizio.adversarios[j] = f.esq.slice());
-  gravar(CHAVES.rodizio, rodizio);
+const elencoDe = (p) => [...new Set((p.escalacoes || []).flatMap((e) => e.esq.concat(e.dir))
+  .concat(p.duplaEsq, p.duplaDir).filter(Boolean))];
+
+// Um jogo abandonado so conta se ja tinha andado: parar em 1 a 0 para
+// recomecar nao pode tirar a vez de ninguem.
+function contaNoRodizio(p) {
+  if (!elencoDe(p).length) return false;
+  if (p.completa) return true;
+  const s = stats(p);
+  return s.pontosEsquerda + s.pontosDireita >= 8;
 }
 
-function abrirRodizio() {
-  const render = () => {
-    $("presentes").innerHTML = `<div style="color:var(--verde);letter-spacing:2px;font-size:14px">${t("presentes")}</div>` +
-      (jogadores.length ? jogadores.map((j) => {
-        const p = rodizio.presentes.includes(j.id);
-        const espera = Math.max(0, rodizio.rodada - (rodizio.ultima[j.id] ?? rodizio.rodada));
-        return `<button class="linha" data-pres="${j.id}">
-          <span style="width:22px;height:22px;flex:none;border-radius:4px;border:2px solid ${p?"var(--verde)":"var(--borda)"};background:${p?"var(--verde)":"transparent"}"></span>
-          ${avatarHtml(j, 38)}
-          <span><div style="color:${p?"#fff":"var(--cinza)"}">${j.nome}</div>
-          ${p && espera > 0 ? `<div class="mini" style="color:var(--ambar)">${espera} ${t("rodadas")} ${t("esperando")}</div>` : ""}</span>
-        </button>`;
-      }).join("") : `<p class="vazio">${t("sem_jogadores")}</p>`);
-
-    $("presentes").querySelectorAll("[data-pres]").forEach((b) =>
-      b.addEventListener("click", () => {
-        const id = b.dataset.pres;
-        rodizio.presentes = rodizio.presentes.includes(id)
-          ? rodizio.presentes.filter((x) => x !== id) : rodizio.presentes.concat([id]);
-        gravar(CHAVES.rodizio, rodizio); render();
-      }));
-
-    const f = sugerirRodizio(false);
-    $("sugestao").innerHTML = `<div style="color:var(--verde);letter-spacing:2px;font-size:14px;margin-bottom:8px">${t("sugestao")}</div>` +
-      (f ? `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-              <div>${f.esq.map((id) => curto(id)).join(" & ")}</div>
-              <div style="color:var(--cinza)">x</div>
-              <div>${f.dir.map((id) => curto(id)).join(" & ")}</div>
-            </div>
-            <div class="acoes" style="justify-content:flex-start">
-              <button class="bt" id="btSortear">${t("sortear")}</button>
-              <button class="bt ok" id="btAceitar">${t("aceitar")}</button>
-            </div>`
-         : `<p class="vazio">${t("precisa_quatro")}</p>`);
-
-    if (f) {
-      $("btSortear").addEventListener("click", () => {
-        const nova = sugerirRodizio(true);
-        if (nova) { ultimaSugestao = nova; mostrarSugestao(nova); }
-      });
-      $("btAceitar").addEventListener("click", () => {
-        const usar = ultimaSugestao || f;
-        registrarRodizio(usar);
-        atual.duplaEsq = usar.esq.slice(); atual.duplaDir = usar.dir.slice();
-        salvarAtual(); ultimaSugestao = null;
-        fechar("telaRodizio"); abrirNovoJogo();
-      });
-    }
+function paraRodizio(p) {
+  const formacoes = (p.escalacoes || []).map((e) => [e.esq, e.dir]).concat([[p.duplaEsq, p.duplaDir]]);
+  const unicos = (pares) => {
+    const vistos = {};
+    pares.forEach(([a, b]) => { if (a && b && a !== b) vistos[chavePar(a, b)] = [a, b]; });
+    return Object.values(vistos);
   };
-  let ultimaSugestao = null;
-  const mostrarSugestao = (f) => {
-    const alvo = $("sugestao").querySelector("div:nth-child(2)");
-    if (alvo) alvo.innerHTML = `<div>${f.esq.map(curto).join(" & ")}</div>
-      <div style="color:var(--cinza)">x</div><div>${f.dir.map(curto).join(" & ")}</div>`;
+  return {
+    participantes: elencoDe(p),
+    duplas: unicos(formacoes.flatMap(([e, d]) => [e, d])),
+    confrontos: unicos(formacoes.flatMap(([e, d]) => e.flatMap((x) => d.map((y) => [x, y])))),
   };
-  render();
-  abrir("telaRodizio");
+}
+
+function partidasDoDia() {
+  const hoje = diaDeJogo(Date.now()), porId = {};
+  partidas.forEach((p) => { if (diaDeJogo(p.inicio) === hoje && contaNoRodizio(p)) porId[p.id] = p; });
+  return Object.values(porId).sort((a, b) => a.inicio - b.inicio);
+}
+const jogosDoDia = () => partidasDoDia().map(paraRodizio);
+
+// Na lista de presentes so valem os que ainda estao cadastrados.
+const presentesValidos = () => sessao.presentes.filter(acharJogador);
+
+let opcoes = [], opcaoAtual = 0;
+// O proximo jogo e um rascunho ate alguem escolher quem saca: mexer nele nao
+// altera o jogo que ainda esta em quadra. 0 e 1 na esquerda, 2 e 3 na direita.
+let rascunho = [null, null, null, null];
+let vagaEscolhida = null, doBanco = null;
+
+function calcularSugestoes() {
+  // Montar o proximo com um jogo ainda em quadra: ele ja conta, e uma vez so,
+  // mesmo que o ponto final tenha sido desfeito depois de gravado.
+  const emQuadra = emAndamento() && contaNoRodizio({ ...atual, completa: false });
+  const lista = partidasDoDia().filter((p) => !emQuadra || p.id !== atual.id).map(paraRodizio);
+  if (emQuadra) lista.push(paraRodizio(atual));
+  opcoes = Rodizio.sugestoes({ ...sessao, presentes: presentesValidos() }, lista);
+  opcaoAtual = 0;
+}
+
+function usarSugestao() {
+  const f = opcoes[opcaoAtual];
+  rascunho = f ? f.esq.concat(f.dir) : atual.duplaEsq.concat(atual.duplaDir);
+  vagaEscolhida = null; doBanco = null;
+}
+
+function outraSugestao() {
+  if (!opcoes.length) return;
+  opcaoAtual = (opcaoAtual + 1) % opcoes.length;
+  usarSugestao();
+}
+
+function abrirProximoJogo() {
+  calcularSugestoes();
+  usarSugestao();
+  desenharProximo();
+  abrir("telaNovoJogo");
+}
+
+// So pergunta quando ha mesmo um jogo no meio.
+function pedirProximoJogo() {
+  if (emAndamento() && !confirm(t("confirmar_novo"))) return;
+  ["telaMenu", "telaPresenca", "telaDia"].forEach(fechar);
+  abrirProximoJogo();
+}
+
+const textoDeJogos = (n) => (n === 0 ? t("nao_jogou") : n === 1 ? "1 " + t("um_jogo") : n + " " + t("jogos"));
+
+function desenharProximo() {
+  const jogos = jogosDoDia();
+  const esperandoToque = vagaEscolhida !== null || doBanco !== null;
+  const vaga = (i, legenda) => {
+    const j = acharJogador(rascunho[i]);
+    return `<div class="mini" style="letter-spacing:1.5px;margin:8px 0 3px 4px">${t(legenda)}</div>
+      <button class="vaga${vagaEscolhida === i ? " escolhida" : ""}" data-vaga="${i}">
+      ${j ? `${avatarHtml(j, 50)}<span class="nome">${esc(curto(j.id))}</span>
+             <span class="mini">${textoDeJogos(Rodizio.jogosDe(j.id, jogos))}</span>`
+          : `<span style="color:var(--cinza)">+ ${t("escolher_jogador")}</span>`}</button>`;
+  };
+  $("slotsNovo").innerHTML = `<div class="colunas">
+    <div><div class="lado">${t("esquerda")}</div>${vaga(0, "comeca_direita")}${vaga(1, "comeca_esquerda")}</div>
+    <div><div class="lado">${t("direita")}</div>${vaga(2, "comeca_direita")}${vaga(3, "comeca_esquerda")}</div></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;min-height:50px;margin-top:8px">
+      <span style="font-size:14px;color:var(--${esperandoToque ? "ambar" : "cinza"})">${t(esperandoToque ? "dica_escolha" : "dica_troca")}</span>
+      ${vagaEscolhida !== null && rascunho[vagaEscolhida] ? `<button class="bt alerta" id="btLimparVaga">${t("limpar")}</button>` : ""}
+    </div>`;
+
+  // quem pode entrar: os presentes, ou todo mundo se ninguem foi marcado
+  const presentes = presentesValidos();
+  const banco = jogadores
+    .filter((j) => !rascunho.includes(j.id) && (presentes.length < 4 || presentes.includes(j.id)))
+    .sort((a, b) => Rodizio.jogosDe(a.id, jogos) - Rodizio.jogosDe(b.id, jogos));
+  $("bancoNovo").innerHTML = banco.length
+    ? `<div class="mini" style="letter-spacing:1.5px;margin:0 0 5px 4px">${t("banco")}</div><div class="banco">` +
+      banco.map((j) => `<button class="vaga${doBanco === j.id ? " escolhida" : ""}" data-banco="${j.id}">
+        ${avatarHtml(j, 40)}<span><div>${esc(curto(j.id))}</div>
+        <div class="mini">${textoDeJogos(Rodizio.jogosDe(j.id, jogos))}</div></span></button>`).join("") + "</div>"
+    : "";
+
+  const completo = rascunho.every((id) => acharJogador(id));
+  $("acoesNovo").innerHTML =
+    (opcoes.length > 1 ? `<button class="bt" id="btOutra">${t("outra")}</button>` : "") +
+    (completo ? `<button class="bt" id="btAnunciar">${t("anunciar")}</button>` : "") +
+    `<button class="bt" id="btQuemEsta">${t("quem_esta")}</button>`;
+
+  // o botao ja diz o nome de quem saca
+  const rotulo = (id, lado) => (curto(id) ? curto(id) + "  .  " : "") + t(lado);
+  $("comecarEsq").textContent = rotulo(rascunho[0], "esquerda");
+  $("comecarDir").textContent = rotulo(rascunho[2], "direita");
+
+  const aplicar = (mudar) => { mudar(rascunho); vagaEscolhida = null; doBanco = null; desenharProximo(); };
+  $("slotsNovo").querySelectorAll("[data-vaga]").forEach((b) => b.addEventListener("click", () => {
+    const i = +b.dataset.vaga, outra = vagaEscolhida, entra = doBanco;
+    if (entra !== null) aplicar((r) => { r[i] = entra; });
+    else if (outra === null) { vagaEscolhida = i; desenharProximo(); }
+    else aplicar((r) => { const guarda = r[i]; r[i] = r[outra]; r[outra] = guarda; });
+  }));
+  $("bancoNovo").querySelectorAll("[data-banco]").forEach((b) => b.addEventListener("click", () => {
+    const id = b.dataset.banco;
+    const alvo = vagaEscolhida !== null ? vagaEscolhida : rascunho.findIndex((x) => !acharJogador(x));
+    if (alvo >= 0) aplicar((r) => { r[alvo] = id; });
+    else { doBanco = doBanco === id ? null : id; desenharProximo(); }
+  }));
+  if ($("btLimparVaga")) $("btLimparVaga").addEventListener("click", () => {
+    const i = vagaEscolhida; aplicar((r) => { r[i] = null; });
+  });
+  if ($("btOutra")) $("btOutra").addEventListener("click", () => { outraSugestao(); desenharProximo(); });
+  if ($("btAnunciar")) $("btAnunciar").addEventListener("click", () => {
+    liberarVoz(); clearTimeout(vozPendente); vozPendente = null;
+    ultimaFala = fraseDoProximo({ esq: rascunho.slice(0, 2), dir: rascunho.slice(2, 4) });
+    falarAgora(ultimaFala);
+  });
+  $("btQuemEsta").addEventListener("click", () => { fechar("telaNovoJogo"); abrirPresenca(); });
+}
+
+function abrirPresenca() { desenharPresenca(); abrir("telaPresenca"); }
+
+function desenharPresenca() {
+  const jogos = jogosDoDia(), presentes = presentesValidos();
+  const daUltimaVez = sessao.ultimaPresenca.filter(acharJogador);
+  $("gradePresenca").innerHTML = jogadores.length ? jogadores.map((j) => {
+    const p = presentes.includes(j.id), n = Rodizio.jogosDe(j.id, jogos);
+    // enquanto ninguem jogou, a legenda so repetiria a mesma frase
+    const legenda = (p || n) && jogos.length ? textoDeJogos(n) : "&nbsp;";
+    return `<button class="cartao${p ? " presente" : ""}" data-pres="${j.id}" aria-pressed="${p}">
+      ${avatarHtml(j, 72)}<span class="nome">${esc(curto(j.id))}</span>
+      <span class="mini"${p && !n ? ' style="color:var(--ambar)"' : ""}>${legenda}</span></button>`;
+  }).join("") : `<p class="vazio">${t("sem_jogadores")}</p>`;
+
+  $("acoesPresenca").innerHTML =
+    `<b style="color:var(--${presentes.length >= 4 ? "verde" : "cinza"});font-size:18px;font-weight:500">${presentes.length} ${t("aqui_hoje")}</b>` +
+    (!presentes.length && daUltimaVez.length ? `<button class="bt alerta" id="btMesmos">${t("mesmos")} (${daUltimaVez.length})</button>` : "") +
+    `<button class="bt" id="btNovoDaqui">+ ${t("novo_jogador")}</button>` +
+    (jogos.length ? `<button class="bt" id="btVerDia">${t("quadro_dia")}</button>` : "") +
+    (presentes.length >= 4 ? `<button class="bt ativo" id="btIrProximo">${t("proximo_jogo")}</button>`
+                           : `<span class="mini" style="font-size:14px">${t("precisa_quatro")}</span>`);
+
+  $("gradePresenca").querySelectorAll("[data-pres]").forEach((b) => b.addEventListener("click", () => {
+    const id = b.dataset.pres;
+    sessao = sessao.presentes.includes(id) ? Rodizio.saiu(sessao, id, jogos) : Rodizio.chegou(sessao, id, jogos);
+    salvarSessao(); desenharPresenca();
+  }));
+  if ($("btMesmos")) $("btMesmos").addEventListener("click", () => {
+    daUltimaVez.forEach((id) => { sessao = Rodizio.chegou(sessao, id, jogos); });
+    salvarSessao(); desenharPresenca();
+  });
+  $("btNovoDaqui").addEventListener("click", () => abrirFormulario(null));
+  if ($("btVerDia")) $("btVerDia").addEventListener("click", abrirDia);
+  if ($("btIrProximo")) $("btIrProximo").addEventListener("click", pedirProximoJogo);
+}
+
+// O dia inteiro numa tela: quantos jogos cada um fez, quem esta esperando e
+// quem ja fez dupla com quem.
+function abrirDia() {
+  const lista = partidasDoDia(), jogos = lista.map(paraRodizio);
+  const envolvidos = new Set(sessao.presentes.concat(jogos.flatMap((j) => j.participantes)));
+  const pessoas = jogadores.filter((j) => envolvidos.has(j.id)).sort((a, b) =>
+    Rodizio.jogosDe(a.id, jogos) - Rodizio.jogosDe(b.id, jogos) || curto(a.id).localeCompare(curto(b.id)));
+  const linha = (j) => {
+    const n = Rodizio.jogosDe(j.id, jogos), presente = sessao.presentes.includes(j.id);
+    const espera = presente ? Rodizio.esperaDe(j.id, jogos, sessao) : 0;
+    return `<tr${presente ? "" : ' style="opacity:.5"'}>
+      <th scope="row"><div>${avatarHtml(j, 38)}<span>${esc(curto(j.id))}
+        <div class="mini"${!n || espera > 1 ? ' style="color:var(--ambar)"' : ""}>${textoDeJogos(n)}${espera ? "  .  " + t("espera_curta") + " " + espera : ""}</div></span></div></th>
+      ${pessoas.map((o) => {
+        if (o.id === j.id) return "<td></td>";
+        const v = Rodizio.vezesJuntos(j.id, o.id, jogos);
+        return `<td class="caixa${v >= 3 ? " muito" : v ? "" : " zero"}">${v || "-"}</td>`;
+      }).join("")}</tr>`;
+  };
+  $("corpoDia").innerHTML = pessoas.length ? `
+    <div style="overflow-x:auto"><table class="dia">
+      <caption>${t("juntos")}</caption>
+      <tr><td></td>${pessoas.map((j) => `<th scope="col">${esc(curto(j.id))}</th>`).join("")}</tr>
+      ${pessoas.map(linha).join("")}</table></div>
+    <ol class="jogosDia">${lista.map((p) => { const s = stats(p);
+      return `<li>${esc(nomeDuplaDe(p, ESQ))} <b>${s.pontosEsquerda} x ${s.pontosDireita}</b> ${esc(nomeDuplaDe(p, DIR))}${p.completa ? "" : ` <span class="mini">${t("incompleta")}</span>`}</li>`; }).join("")}</ol>`
+    : `<p class="vazio">${t("sem_jogos_hoje")}</p>`;
+  $("btDiaProximo").textContent = t("proximo_jogo");
+  $("btDiaProximo").style.display = presentesValidos().length >= 4 ? "" : "none";
+  abrir("telaDia");
+}
+
+// No primeiro uso de cada dia a lista comeca vazia e a tela abre sozinha.
+function verificarDia() {
+  const hoje = diaDeJogo(Date.now());
+  if (sessao.dia === hoje) return;
+  sessao = sessaoNova(hoje, sessao.presentes.length ? sessao.presentes : sessao.ultimaPresenca);
+  salvarSessao();
+  if (jogadores.length >= 4 && !emAndamento()) { fechar("telaResultado"); abrirPresenca(); }
 }
 
 // ---------- historico, ranking e saidas ----------
@@ -1076,8 +1230,32 @@ function mostrarResultado(p, recemEncerrada) {
     ${linha(t("turnos_secos"), `${s.turnosSecosEsquerda}  x  ${s.turnosSecosDireita}`)}
     ${linha(t("maior_sequencia"), `${s.maiorSequenciaEsquerda}  x  ${s.maiorSequenciaDireita}`)}
     ${linha(t("viradas"), s.viradas)}`;
-  $("btNovoAposGame").style.display = recemEncerrada ? "" : "none";
+  $("telaResultado").classList.toggle("comProximo", recemEncerrada);
+  if (recemEncerrada) desenharProximoNoFim();
   abrir("telaResultado");
+}
+
+// O proximo jogo vem primeiro e maior: e o que o grupo quer saber assim que o
+// game acaba. As estatisticas ficam ao lado.
+function desenharProximoNoFim() {
+  const f = opcoes[opcaoAtual];
+  const dupla = (ids) => `<div class="duplaProxima">${ids.map((id) =>
+    `<div>${avatarHtml(acharJogador(id), 84)}<span>${esc(curto(id))}</span></div>`).join("")}</div>`;
+  const fora = f ? presentesValidos().filter((id) => !f.esq.concat(f.dir).includes(id)) : [];
+  $("painelProximo").innerHTML = `<h2>${t("proximo_jogo")}</h2>` +
+    (f ? `${dupla(f.esq)}<div style="color:var(--cinza);margin:8px 0">${t("contra")}</div>${dupla(f.dir)}
+          ${fora.length ? `<div class="mini" style="letter-spacing:1.5px;margin-top:16px">${t("fora")}</div>
+            <div style="font-size:19px">${fora.map((id) => esc(curto(id))).join(", ")}</div>` : ""}`
+       : `<p>${t("precisa_quatro")}</p>`) +
+    `<div class="acoes"><button class="bt ativo" id="btNovoAposGame">${t(f ? "comecar" : "novo_game")}</button></div>
+     <div class="acoes">${opcoes.length > 1 ? `<button class="bt" id="btOutraNoFim">${t("outra")}</button>` : ""}
+     <button class="bt" id="btPresencaNoFim">${t("quem_esta")}</button></div>`;
+  $("btNovoAposGame").addEventListener("click", () => {
+    // sem recalcular: comeca o jogo que acabou de ser mostrado e falado
+    fechar("telaResultado"); usarSugestao(); desenharProximo(); abrir("telaNovoJogo");
+  });
+  if ($("btOutraNoFim")) $("btOutraNoFim").addEventListener("click", () => { outraSugestao(); desenharProximoNoFim(); });
+  $("btPresencaNoFim").addEventListener("click", () => { fechar("telaResultado"); abrirPresenca(); });
 }
 
 function emailsDe(lista) {
@@ -1155,9 +1333,10 @@ const MANUAL = {
       "Never think about the rules: serve changes, second server and side outs are handled for you.",
       "Everything is stored on this device. No account, no cloud, no internet needed after the first load."]],
     ["Starting a game", [
-      "Tap the gear at the bottom right, then New game.",
-      "Pick the four players and choose which side serves first. You can also play with no names at all.",
-      "The top slot of each team is whoever starts on the right, and that is who serves first. Swap positions fixes it without picking both again.",
+      "Tap the gear at the bottom right, then New game. The next four are already filled in.",
+      "To change someone, tap one person and then the other: they swap, whether they are on court or sitting out. No need to clear anything first.",
+      "The top slot of each team is whoever starts on the right, and that is who serves first.",
+      "Tap who serves first and the game starts. Until then the game on court is not touched.",
       "Games go to 11, win by 2, traditional doubles: only the serving team scores."]],
     ["Scoring", [
       "Tap either half of the screen. Undo is in the footer.",
@@ -1179,8 +1358,13 @@ const MANUAL = {
       "Gear, then Voice, to pick which voice speaks and how fast. The list shows whatever voices this device has installed."]],
     ["Players and rotation", [
       "Gear, then Players. Only the full name is required. Photo and email are optional.",
-      "Gear, then Rotation, to mark who is here and get the next pairing suggested.",
-      "The suggestion favours whoever waited longest and avoids repeating partners."]],
+      "The first time you open the app each day it asks who is here. Tap the photos, or Same as last time. Four people are enough to start.",
+      "When a game ends, the next one is already on the screen and the voice says it: who plays, against whom, and who sits out.",
+      "Whoever played least today plays next. Among those tied, it picks the pairs that repeated the least.",
+      "Another suggestion changes the pairs without taking anyone's turn.",
+      "Someone arrived late or left? Open Who is here today and tap the photo. A late arrival joins level with whoever played least.",
+      "Today's games shows how many each person played, who has not played, and how many times each two were partners.",
+      "A game stopped before 8 points in total does not count as played."]],
     ["After playing", [
       "Every finished game is saved by itself.",
       "Leaderboard shows standings by player, today or all time.",
@@ -1196,9 +1380,10 @@ const MANUAL = {
       "Nunca pense na regra: troca de sacador, segundo sacador e troca de saque sao automaticos.",
       "Tudo fica guardado neste aparelho. Sem conta, sem nuvem, sem internet depois da primeira abertura."]],
     ["Comecar um jogo", [
-      "Toque na engrenagem no canto inferior direito e escolha Novo game.",
-      "Escolha os quatro jogadores e quem saca primeiro. Tambem da para jogar sem nome nenhum.",
-      "A vaga de cima de cada dupla e quem comeca na direita, e e quem saca primeiro. Trocar posicoes conserta sem escolher os dois de novo.",
+      "Toque na engrenagem no canto inferior direito e escolha Novo game. Os quatro proximos ja aparecem preenchidos.",
+      "Para mudar alguem, toque em uma pessoa e depois na outra: as duas trocam, esteja ela na quadra ou de fora. Nao precisa limpar nada antes.",
+      "A vaga de cima de cada dupla e quem comeca na direita, e e quem saca primeiro.",
+      "Toque em quem saca primeiro e o jogo comeca. Ate la, o jogo que esta em quadra nao muda.",
       "Game ate 11, com vantagem de 2, no formato tradicional: so pontua quem saca."]],
     ["Marcar ponto", [
       "Toque em qualquer metade da tela. O desfazer fica no rodape.",
@@ -1220,8 +1405,13 @@ const MANUAL = {
       "Engrenagem e depois Voz, para escolher qual voz fala e a velocidade. A lista mostra as vozes instaladas neste aparelho."]],
     ["Jogadores e rodizio", [
       "Engrenagem e depois Jogadores. So o nome completo e obrigatorio. Foto e e-mail sao opcionais.",
-      "Engrenagem e depois Rodizio, para marcar quem esta presente e receber a proxima formacao sugerida.",
-      "A sugestao prioriza quem esperou mais e evita repetir parceiro."]],
+      "Na primeira vez que o aplicativo abre no dia, ele pergunta quem esta aqui. Toque nas fotos, ou em Os mesmos da ultima vez. Com quatro pessoas ja da para comecar.",
+      "Quando um jogo acaba, o proximo ja esta na tela e a voz avisa: quem joga, contra quem, e quem fica de fora.",
+      "Joga quem jogou menos hoje. Entre os empatados, entram as duplas que menos se repetiram.",
+      "Outra sugestao muda as duplas sem tirar a vez de ninguem.",
+      "Alguem chegou depois ou foi embora? Abra Quem esta aqui hoje e toque na foto. Quem chega tarde entra empatado com quem jogou menos.",
+      "Jogos de hoje mostra quantos jogos cada um fez, quem ainda nao jogou, e quantas vezes cada dois foram dupla.",
+      "Jogo interrompido antes de 8 pontos somados nao conta como jogado."]],
     ["Depois de jogar", [
       "Toda partida encerrada e salva sozinha.",
       "O ranking mostra a classificacao por jogador, de hoje ou de sempre.",
@@ -1277,8 +1467,8 @@ function desenharVozes() {
   $("tVoz").textContent = t("voz");
   $("tVelocidade").textContent = t("velocidade");
   $("btTestarVoz").textContent = t("testar");
-  $("valorVelocidade").textContent = (P.velocidade || 1.15).toFixed(2);
-  $("velocidade").value = P.velocidade || 1.15;
+  $("valorVelocidade").textContent = (P.velocidade || 1.3).toFixed(2);
+  $("velocidade").value = P.velocidade || 1.3;
 }
 
 function abrirVoz() {
@@ -1290,7 +1480,7 @@ function abrirVoz() {
 
 // ---------- backup ----------
 function exportarBackup() {
-  const pacote = { versao: 1, quando: Date.now(), jogadores, partidas, rodizio, prefs: P };
+  const pacote = { versao: 1, quando: Date.now(), jogadores, partidas, rodizio: sessao, prefs: P };
   const carimbo = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "");
   baixar(`pickleball-backup-${carimbo}.json`, JSON.stringify(pacote), "application/json");
 }
@@ -1305,7 +1495,7 @@ $("arquivoBackup").addEventListener("change", (ev) => {
       if (!d || !Array.isArray(d.jogadores)) throw new Error("formato");
       jogadores = d.jogadores;
       partidas = Array.isArray(d.partidas) ? d.partidas : [];
-      rodizio = d.rodizio || rodizio;
+      sessao = lerSessao(d.rodizio);
       if (d.prefs) P = { ...P, ...d.prefs };
       salvarTudo();
       $("avisoBackup").textContent = t("backup_ok");
@@ -1351,14 +1541,13 @@ $("btIdiomaVoz").addEventListener("click", () => {
 });
 $("btMenu").addEventListener("click", () => abrir("telaMenu"));
 
-$("mNovoJogo").addEventListener("click", () => {
-  if (atual.eventos.length && !confirm(t("confirmar_novo"))) return;
-  fechar("telaMenu"); abrirNovoJogo();
-});
+$("mNovoJogo").addEventListener("click", pedirProximoJogo);
 $("mInverter").addEventListener("click", () => { inverterLados(); fechar("telaMenu"); });
 $("mSubstituir").addEventListener("click", () => { fechar("telaMenu"); abrirSubstituicao(); });
 $("mCorrigir").addEventListener("click", () => { fechar("telaMenu"); abrirCorrecao(); });
-$("mRodizio").addEventListener("click", () => { fechar("telaMenu"); abrirRodizio(); });
+$("mPresenca").addEventListener("click", () => { fechar("telaMenu"); abrirPresenca(); });
+$("mDia").addEventListener("click", () => { fechar("telaMenu"); abrirDia(); });
+$("btDiaProximo").addEventListener("click", pedirProximoJogo);
 $("mJogadores").addEventListener("click", () => { fechar("telaMenu"); listarJogadores(); abrir("telaJogadores"); });
 $("mHistorico").addEventListener("click", () => { fechar("telaMenu"); desenharHistorico(); abrir("telaHistorico"); });
 $("mRanking").addEventListener("click", () => { fechar("telaMenu"); desenharRanking(); abrir("telaRanking"); });
@@ -1409,7 +1598,6 @@ $("btEmailPartida").addEventListener("click", () => {
     + nomeDuplaDe(partidaExibida, ESQ) + " x " + nomeDuplaDe(partidaExibida, DIR);
   abrirEmail(assunto, corpoDaPartida(partidaExibida), emailsDe([partidaExibida]));
 });
-$("btNovoAposGame").addEventListener("click", () => { fechar("telaResultado"); abrirNovoJogo(); });
 
 // Controle Bluetooth: o aparelho o enxerga como teclado, entao basta ouvir teclas.
 document.addEventListener("keydown", (ev) => {
@@ -1427,7 +1615,8 @@ async function manterAcesa() {
   catch (e) {}
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") manterAcesa();
+  // o aparelho costuma ficar com a pagina aberta de um dia para o outro
+  if (document.visibilityState === "visible") { manterAcesa(); verificarDia(); }
 });
 document.body.addEventListener("click", () => { liberarVoz(); manterAcesa(); }, { once: true });
 
@@ -1437,3 +1626,4 @@ if ("serviceWorker" in navigator) {
 
 traduzirTelas();
 desenhar();
+verificarDia();

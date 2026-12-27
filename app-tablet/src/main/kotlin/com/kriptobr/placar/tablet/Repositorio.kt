@@ -2,11 +2,11 @@ package com.kriptobr.placar.tablet
 
 import android.content.Context
 import android.util.Log
-import com.kriptobr.placar.core.EstadoJogo
 import com.kriptobr.placar.core.Evento
 import com.kriptobr.placar.core.Lado
-import com.kriptobr.placar.core.MemoriaRodizio
 import com.kriptobr.placar.core.Origem
+import com.kriptobr.placar.core.Regras
+import com.kriptobr.placar.core.SessaoDoDia
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -160,59 +160,55 @@ class Repositorio(private val contexto: Context) {
         runCatching { if (arquivoAtual.exists()) arquivoAtual.delete() }
     }
 
-    // ---------- rodizio ----------
+    // ---------- quem esta aqui hoje ----------
 
-    fun carregarRodizio(): Pair<MemoriaRodizio, Set<String>> = lerComReserva(arquivoRodizio) { texto ->
+    /**
+     * O arquivo continua se chamando rodizio.json, para o backup antigo valer.
+     * O formato anterior nao tinha dia: dele so se aproveita quem estava
+     * marcado, que vira a sugestao de "os mesmos da ultima vez".
+     */
+    fun carregarSessao(): SessaoDoDia = lerComReserva(arquivoRodizio) { texto ->
         val objeto = JSONObject(texto)
 
-        val ultima = mutableMapOf<String, Int>()
-        objeto.optJSONObject("ultima")?.let { mapa ->
-            mapa.keys().forEach { chave -> ultima[chave] = mapa.getInt(chave) }
-        }
-        val jogos = mutableMapOf<String, Int>()
-        objeto.optJSONObject("jogos")?.let { mapa ->
-            mapa.keys().forEach { chave -> jogos[chave] = mapa.getInt(chave) }
-        }
-        val parceiro = mutableMapOf<String, String>()
-        objeto.optJSONObject("parceiro")?.let { mapa ->
-            mapa.keys().forEach { chave -> parceiro[chave] = mapa.getString(chave) }
-        }
-        val adversarios = mutableMapOf<String, Set<String>>()
-        objeto.optJSONObject("adversarios")?.let { mapa ->
-            mapa.keys().forEach { chave ->
-                val lista = mapa.getJSONArray(chave)
-                adversarios[chave] = (0 until lista.length()).map { lista.getString(it) }.toSet()
-            }
-        }
-        val presentes = objeto.optJSONArray("presentes")?.let { lista ->
-            (0 until lista.length()).map { lista.getString(it) }.toSet()
-        } ?: emptySet()
+        fun lista(chave: String): List<String> = objeto.optJSONArray(chave)?.let { itens ->
+            (0 until itens.length()).map { itens.getString(it) }
+        } ?: emptyList()
 
-        MemoriaRodizio(
-            rodada = objeto.optInt("rodada", 0),
-            ultimaRodadaPorJogador = ultima,
-            jogosPorJogador = jogos,
-            ultimoParceiro = parceiro,
-            ultimosAdversarios = adversarios
-        ) to presentes
-    } ?: (MemoriaRodizio() to emptySet())
+        fun mapa(chave: String): Map<String, Int> {
+            val origem = objeto.optJSONObject(chave) ?: return emptyMap()
+            return origem.keys().asSequence().associateWith { origem.getInt(it) }
+        }
 
-    fun salvarRodizio(memoria: MemoriaRodizio, presentes: Set<String>) {
+        val dia = objeto.optString("dia", "")
+        if (dia.isBlank()) {
+            SessaoDoDia(ultimaPresenca = lista("presentes"))
+        } else {
+            SessaoDoDia(
+                dia = dia,
+                presentes = lista("presentes"),
+                credito = mapa("credito"),
+                chegada = mapa("chegada"),
+                saida = mapa("saida"),
+                ultimaPresenca = lista("ultimaPresenca")
+            )
+        }
+    } ?: SessaoDoDia()
+
+    fun salvarSessao(sessao: SessaoDoDia) {
         runCatching {
+            fun mapa(valores: Map<String, Int>) = JSONObject().also { destino ->
+                valores.forEach { (chave, valor) -> destino.put(chave, valor) }
+            }
             val objeto = JSONObject().apply {
-                put("rodada", memoria.rodada)
-                put("ultima", JSONObject(memoria.ultimaRodadaPorJogador as Map<*, *>))
-                put("jogos", JSONObject(memoria.jogosPorJogador as Map<*, *>))
-                put("parceiro", JSONObject(memoria.ultimoParceiro as Map<*, *>))
-                put("adversarios", JSONObject().also { mapa ->
-                    memoria.ultimosAdversarios.forEach { (chave, valores) ->
-                        mapa.put(chave, JSONArray(valores.toList()))
-                    }
-                })
-                put("presentes", JSONArray(presentes.toList()))
+                put("dia", sessao.dia)
+                put("presentes", JSONArray(sessao.presentes))
+                put("credito", mapa(sessao.credito))
+                put("chegada", mapa(sessao.chegada))
+                put("saida", mapa(sessao.saida))
+                put("ultimaPresenca", JSONArray(sessao.ultimaPresenca))
             }
             gravarSeguro(arquivoRodizio, objeto.toString(), manterCopia = true)
-        }.onFailure { Log.e(TAG, "falha ao salvar rodizio: ${it.message}") }
+        }.onFailure { Log.e(TAG, "falha ao salvar presenca: ${it.message}") }
     }
 
     // ---------- conversao ----------
@@ -234,6 +230,9 @@ class Repositorio(private val contexto: Context) {
                 put("dir", estado.pontosDireita)
                 put("sacando", estado.sacando.name)
                 put("sacador", estado.sacador)
+                // Sem isto, reabrir o aplicativo depois de uma correcao
+                // esquecia quem estava com a bola.
+                put("indiceSacador", estado.indiceSacador)
             })
         }
 
@@ -303,11 +302,12 @@ class Repositorio(private val contexto: Context) {
                 )
             },
             base = objeto.optJSONObject("base")?.let { b ->
-                EstadoJogo(
-                    pontosEsquerda = b.optInt("esq"),
-                    pontosDireita = b.optInt("dir"),
-                    sacando = Lado.valueOf(b.optString("sacando", "ESQUERDA")),
-                    sacador = b.optInt("sacador", 2)
+                val esq = b.optInt("esq")
+                val dir = b.optInt("dir")
+                val sacando = Lado.valueOf(b.optString("sacando", "ESQUERDA"))
+                val palpite = Regras.naDireitaPeloPlacar(if (sacando == Lado.ESQUERDA) esq else dir)
+                Regras.estadoCorrigido(
+                    esq, dir, sacando, b.optInt("sacador", 2), b.optInt("indiceSacador", palpite)
                 )
             },
             completa = objeto.optBoolean("completa", false)

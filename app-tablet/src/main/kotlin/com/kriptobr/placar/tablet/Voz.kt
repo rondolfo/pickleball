@@ -20,7 +20,10 @@ import java.util.Locale
 class Voz(private val contexto: Context) {
 
     companion object {
-        private const val ATRASO_MS = 800L
+        private const val ATRASO_MS = 500L
+
+        const val VELOCIDADE_PADRAO = 1.3f
+        val VELOCIDADES = listOf(1.0f, 1.15f, 1.3f, 1.5f, 1.75f, 2.0f)
     }
 
     private val executor = Handler(Looper.getMainLooper())
@@ -30,12 +33,14 @@ class Voz(private val contexto: Context) {
     private var anunciarSideOut = false
     private var pendente: Runnable? = null
     private var ultimaFala: String = ""
+    private var velocidade = VELOCIDADE_PADRAO
 
     fun iniciar(aoFicarPronto: () -> Unit = {}) {
         motor = TextToSpeech(contexto) { status ->
             pronto = status == TextToSpeech.SUCCESS
             if (pronto) {
                 aplicarIdioma()
+                motor?.setSpeechRate(velocidade)
                 aoFicarPronto()
             }
         }
@@ -49,6 +54,14 @@ class Voz(private val contexto: Context) {
     fun definirEstiloDeTroca(usarSideOut: Boolean) {
         anunciarSideOut = usarSideOut
     }
+
+    fun definirVelocidade(nova: Float) {
+        velocidade = nova
+        if (pronto) motor?.setSpeechRate(nova)
+    }
+
+    /** Um placar de amostra, para ouvir a velocidade que acabou de ser escolhida. */
+    fun falarAmostra() = falarAgora("7, 4, 2")
 
     fun definirIdioma(novo: String) {
         idioma = novo
@@ -70,9 +83,15 @@ class Voz(private val contexto: Context) {
         anterior: EstadoJogo,
         novo: EstadoJogo,
         nomeSacador: String = "",
-        nomesVencedores: String = ""
+        nomesVencedores: String = "",
+        proximoJogo: Pair<String, String>? = null
     ) {
-        val texto = montarFrase(anterior, novo, nomeSacador, nomesVencedores)
+        val frase = montarFrase(anterior, novo, nomeSacador, nomesVencedores)
+        val texto = if (novo.encerrado && proximoJogo != null) {
+            "$frase. ${fraseDoProximo(proximoJogo)}"
+        } else {
+            frase
+        }
         ultimaFala = texto
         agendar(texto)
     }
@@ -104,6 +123,19 @@ class Voz(private val contexto: Context) {
         val texto = partes.joinToString(", ")
         ultimaFala = texto
         agendar(texto)
+    }
+
+    /** Fala na hora quem joga a seguir, para acabar com a duvida na quadra. */
+    fun anunciarProximo(proximoJogo: Pair<String, String>) {
+        cancelarPendente()
+        val texto = fraseDoProximo(proximoJogo)
+        ultimaFala = texto
+        falarAgora(texto)
+    }
+
+    private fun fraseDoProximo(jogo: Pair<String, String>): String = when (idioma) {
+        Textos.PT -> "Próximo jogo: ${jogo.first} contra ${jogo.second}"
+        else -> "Next game: ${jogo.first} against ${jogo.second}"
     }
 
     fun repetir() {

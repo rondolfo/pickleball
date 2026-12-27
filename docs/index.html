@@ -42,10 +42,11 @@
     <div class="cabecalho"><h2 id="tMenu">Settings</h2>
       <button class="bt" data-fechar="telaMenu" id="tFechar1">Close</button></div>
     <button class="item" id="mNovoJogo">New game</button>
+    <button class="item" id="mPresenca" style="color:var(--verde)">Who is here today?</button>
+    <button class="item" id="mDia">Today's games</button>
     <button class="item" id="mInverter">Swap sides</button>
     <button class="item" id="mSubstituir">Substitute a player</button>
     <button class="item" id="mCorrigir">Fix the score</button>
-    <button class="item" id="mRodizio">Rotation</button>
     <button class="item" id="mJogadores">Players</button>
     <button class="item" id="mHistorico">Match history</button>
     <button class="item" id="mRanking">Leaderboard</button>
@@ -57,12 +58,30 @@
   </div>
 </div>
 
+<!-- quem esta aqui hoje -->
+<div class="tela" id="telaPresenca">
+  <div class="cabecalho"><h2 id="tPresenca">Who is here today?</h2>
+    <button class="bt" data-fechar="telaPresenca">Close</button></div>
+  <div class="grade" id="gradePresenca"></div>
+  <div class="acoes fixas" id="acoesPresenca"></div>
+</div>
+
+<!-- jogos de hoje -->
+<div class="tela" id="telaDia">
+  <div class="cabecalho"><h2 id="tDia">Today's games</h2>
+    <button class="bt" data-fechar="telaDia">Close</button></div>
+  <div id="corpoDia"></div>
+  <div class="acoes" style="justify-content:flex-start"><button class="bt ativo" id="btDiaProximo">Next game</button></div>
+</div>
+
 <!-- novo jogo -->
 <div class="tela" id="telaNovoJogo">
-  <div class="painel">
-    <div class="cabecalho"><h2 id="tNovoJogo">Start a game</h2>
+  <div class="painel largo">
+    <div class="cabecalho"><h2 id="tNovoJogo">Next game</h2>
       <button class="bt" data-fechar="telaNovoJogo">Close</button></div>
     <div id="slotsNovo"></div>
+    <div id="bancoNovo"></div>
+    <div class="acoes" id="acoesNovo"></div>
     <p style="text-align:center;font-size:18px;margin:18px 0 2px" id="tQuemSaca">Who serves first?</p>
     <p class="mini" style="text-align:center;margin:0 0 6px" id="tSacaQuemDireita">Whoever starts on the right serves first</p>
     <div class="acoes">
@@ -135,14 +154,6 @@
   </div>
 </div>
 
-<!-- rodizio -->
-<div class="tela" id="telaRodizio">
-  <div class="cabecalho"><h2 id="tRodizio">Rotation</h2>
-    <button class="bt" data-fechar="telaRodizio">Close</button></div>
-  <div id="presentes"></div>
-  <div id="sugestao" style="margin-top:16px"></div>
-</div>
-
 <!-- historico -->
 <div class="tela" id="telaHistorico">
   <div class="cabecalho"><h2 id="tHistorico">Match history</h2>
@@ -167,14 +178,16 @@
 
 <!-- resultado -->
 <div class="tela" id="telaResultado">
+  <div class="duasPartes">
+  <div class="painel destaque" id="painelProximo"></div>
   <div class="painel">
     <div class="cabecalho"><h2 id="tResultado">Game over</h2>
       <button class="bt" data-fechar="telaResultado">Close</button></div>
     <div id="corpoResultado"></div>
     <div class="acoes">
-      <button class="bt ok" id="btEmailPartida">Email the summary</button>
-      <button class="bt" id="btNovoAposGame">New game</button>
+      <button class="bt" id="btEmailPartida">Email the summary</button>
     </div>
+  </div>
   </div>
 </div>
 
@@ -191,9 +204,9 @@
     <div style="margin-top:16px">
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span id="tVelocidade">Speed</span>
-        <b id="valorVelocidade" style="font-family:monospace">1.15</b>
+        <b id="valorVelocidade" style="font-family:monospace">1.30</b>
       </div>
-      <input type="range" id="velocidade" min="0.7" max="1.8" step="0.05"
+      <input type="range" id="velocidade" min="0.7" max="2" step="0.05"
              style="width:100%;margin-top:8px">
     </div>
     <div class="acoes">
