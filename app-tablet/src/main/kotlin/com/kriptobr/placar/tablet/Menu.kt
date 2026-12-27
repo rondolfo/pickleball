@@ -31,9 +31,11 @@ fun MenuAjustes(
     onAlternarSideOut: () -> Unit,
     onNovoGame: () -> Unit,
     onInverter: () -> Unit,
-    onDuplas: () -> Unit,
     onSubstituir: () -> Unit,
-    onRodizio: () -> Unit,
+    onPresenca: () -> Unit,
+    onDia: () -> Unit,
+    velocidadeVoz: Float,
+    onTrocarVelocidade: () -> Unit,
     onJogadores: () -> Unit,
     onHistorico: () -> Unit,
     onEstatisticas: () -> Unit,
@@ -89,7 +91,6 @@ fun MenuAjustes(
 
                 GrupoMenu(Textos.get("g_jogo", idiomaUi)) {
                     ItemMenu(Textos.get("novo_game", idiomaUi), onNovoGame, cor = VERDE)
-                    ItemMenu(Textos.get("montar", idiomaUi), onDuplas)
                     ItemMenu(Textos.get("substituir", idiomaUi), onSubstituir)
                     ItemMenu(Textos.get("inverter", idiomaUi), onInverter)
                     ItemMenu(Textos.get("corrigir", idiomaUi), onCorrigir)
@@ -97,8 +98,9 @@ fun MenuAjustes(
                 }
 
                 GrupoMenu(Textos.get("g_pessoas", idiomaUi)) {
+                    ItemMenu(Textos.get("quem_esta", idiomaUi), onPresenca, cor = VERDE)
+                    ItemMenu(Textos.get("quadro_dia", idiomaUi), onDia)
                     ItemMenu(Textos.get("jogadores", idiomaUi), onJogadores)
-                    ItemMenu(Textos.get("rodizio", idiomaUi), onRodizio)
                 }
 
                 GrupoMenu(Textos.get("g_dados", idiomaUi)) {
@@ -113,6 +115,11 @@ fun MenuAjustes(
                         Textos.get("idioma_voz", idiomaUi),
                         onTrocarIdiomaVoz,
                         valor = idiomaVoz.uppercase()
+                    )
+                    ItemMenu(
+                        Textos.get("velocidade_voz", idiomaUi),
+                        onTrocarVelocidade,
+                        valor = "${velocidadeVoz}x"
                     )
                     ItemMenu(
                         Textos.get("idioma_tela", idiomaUi),

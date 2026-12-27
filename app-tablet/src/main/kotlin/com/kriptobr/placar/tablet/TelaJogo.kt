@@ -3,6 +3,7 @@ package com.kriptobr.placar.tablet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kriptobr.placar.core.EstadoJogo
@@ -31,140 +35,269 @@ import com.kriptobr.placar.core.Lado
 import com.kriptobr.placar.core.Regras
 
 /**
- * Tela unica de inicio de jogo: quem joga de cada lado e quem saca primeiro.
- * Substitui o encadeamento de dialogos, que dava mais toques para o mesmo.
+ * O proximo jogo: quem joga, quem fica de fora e quem saca primeiro.
+ *
+ * Abre ja preenchida com a sugestao do rodizio. Trocar alguem sao dois
+ * toques, um em cada pessoa, esteja ela na quadra ou no banco. Antes era
+ * preciso limpar as vagas uma por uma, porque quem ja estava escalado sumia
+ * da lista.
+ *
+ * O que muda aqui e um rascunho. O jogo em andamento so e trocado quando
+ * alguem toca em quem saca.
  */
 @Composable
 fun TelaNovoJogo(
     jogadores: List<Jogador>,
     duplaEsquerda: Dupla,
     duplaDireita: Dupla,
+    banco: List<Jogador>,
+    jogosHoje: (String) -> Int,
+    temOutraSugestao: Boolean,
     idiomaUi: String,
     versaoFotos: Int,
-    onMudar: (Lado, Dupla) -> Unit,
+    onMudar: (Dupla, Dupla) -> Unit,
+    onOutraSugestao: () -> Unit,
+    onAnunciar: () -> Unit,
+    onPresenca: () -> Unit,
     onComecar: (Lado) -> Unit,
     onFechar: () -> Unit
 ) {
-    var escolhendo by remember { mutableStateOf<Pair<Lado, Int>?>(null) }
+    // Vaga escolhida: 0 e 1 na esquerda, 2 e 3 na direita.
+    var vagaEscolhida by remember { mutableStateOf<Int?>(null) }
+    var doBanco by remember { mutableStateOf<String?>(null) }
+
+    val porId = jogadores.associateBy { it.id }
+    val vagas = listOf(duplaEsquerda.a, duplaEsquerda.b, duplaDireita.a, duplaDireita.b)
+
+    fun aplicar(novas: List<String?>) {
+        vagaEscolhida = null
+        doBanco = null
+        onMudar(Dupla(novas[0], novas[1]), Dupla(novas[2], novas[3]))
+    }
+
+    fun tocarNaVaga(indice: Int) {
+        val entra = doBanco
+        val outra = vagaEscolhida
+        when {
+            entra != null -> aplicar(vagas.toMutableList().also { it[indice] = entra })
+            outra == null -> vagaEscolhida = indice
+            outra == indice -> vagaEscolhida = null
+            else -> aplicar(vagas.toMutableList().also {
+                it[indice] = vagas[outra]
+                it[outra] = vagas[indice]
+            })
+        }
+    }
+
+    fun tocarNoBanco(id: String) {
+        val vaga = vagaEscolhida ?: vagas.indexOf(null).takeIf { it >= 0 }
+        when {
+            vaga != null -> aplicar(vagas.toMutableList().also { it[vaga] = id })
+            doBanco == id -> doBanco = null
+            else -> doBanco = id
+        }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xF7000000))
+            .background(Color(0xFC000000))
     ) {
-        Column(modifier = Modifier.padding(28.dp)) {
-            Cabecalho(Textos.get("iniciar_jogo", idiomaUi), idiomaUi, onFechar)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(28.dp)
+        ) {
+            Cabecalho(Textos.get("proximo_jogo", idiomaUi), idiomaUi, onFechar)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                horizontalArrangement = Arrangement.spacedBy(28.dp)
             ) {
-                ColunaLado(
-                    Textos.get("esquerda", idiomaUi), duplaEsquerda, jogadores,
-                    idiomaUi, versaoFotos,
-                    onTrocar = { onMudar(Lado.ESQUERDA, duplaEsquerda.copy(a = duplaEsquerda.b, b = duplaEsquerda.a)) }
-                ) { posicao -> escolhendo = Lado.ESQUERDA to posicao }
-                ColunaLado(
-                    Textos.get("direita", idiomaUi), duplaDireita, jogadores,
-                    idiomaUi, versaoFotos,
-                    onTrocar = { onMudar(Lado.DIREITA, duplaDireita.copy(a = duplaDireita.b, b = duplaDireita.a)) }
-                ) { posicao -> escolhendo = Lado.DIREITA to posicao }
+                listOf(0 to "esquerda", 2 to "direita").forEach { (primeira, titulo) ->
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            Textos.get(titulo, idiomaUi),
+                            color = VERDE,
+                            fontSize = 17.sp,
+                            letterSpacing = 2.sp
+                        )
+                        listOf(primeira to "comeca_direita", primeira + 1 to "comeca_esquerda")
+                            .forEach { (indice, legenda) ->
+                                Text(
+                                    Textos.get(legenda, idiomaUi),
+                                    color = CINZA_TEXTO,
+                                    fontSize = 12.sp,
+                                    letterSpacing = 1.5.sp,
+                                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 3.dp)
+                                )
+                                VagaDoJogo(
+                                    jogador = porId[vagas[indice]],
+                                    legenda = vagas[indice]?.let { textoDeJogos(jogosHoje(it), idiomaUi) } ?: "",
+                                    escolhida = vagaEscolhida == indice,
+                                    idiomaUi = idiomaUi,
+                                    versaoFotos = versaoFotos
+                                ) { tocarNaVaga(indice) }
+                            }
+                    }
+                }
             }
 
-            Box(modifier = Modifier.height(26.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    Textos.get(
+                        if (vagaEscolhida != null || doBanco != null) "dica_escolha" else "dica_troca",
+                        idiomaUi
+                    ),
+                    color = if (vagaEscolhida != null || doBanco != null) AMBAR else CINZA_TEXTO,
+                    fontSize = 15.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                val vaga = vagaEscolhida
+                if (vaga != null && vagas[vaga] != null) {
+                    Botao(Textos.get("limpar", idiomaUi), AMBAR) {
+                        aplicar(vagas.toMutableList().also { it[vaga] = null })
+                    }
+                }
+            }
+
+            if (banco.isNotEmpty()) {
+                Text(
+                    Textos.get("banco", idiomaUi),
+                    color = CINZA_TEXTO,
+                    fontSize = 12.sp,
+                    letterSpacing = 1.5.sp,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 5.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    banco.forEach { jogador ->
+                        Row(
+                            modifier = Modifier
+                                .border(
+                                    if (doBanco == jogador.id) 3.dp else 1.dp,
+                                    if (doBanco == jogador.id) AMBAR else CINZA_BORDA,
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .clickable { tocarNoBanco(jogador.id) }
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Avatar(jogador, 42.dp, versaoFotos)
+                            Box(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(jogador.curto, color = Color.White, fontSize = 17.sp, maxLines = 1)
+                                Text(
+                                    textoDeJogos(jogosHoje(jogador.id), idiomaUi),
+                                    color = CINZA_TEXTO,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .horizontalScroll(rememberScrollState())
+            ) {
+                if (temOutraSugestao) {
+                    Botao(Textos.get("outra", idiomaUi)) {
+                        vagaEscolhida = null
+                        doBanco = null
+                        onOutraSugestao()
+                    }
+                }
+                if (duplaEsquerda.completa && duplaDireita.completa) {
+                    Botao(Textos.get("anunciar", idiomaUi), CINZA_TEXTO) { onAnunciar() }
+                }
+                Botao(Textos.get("quem_esta", idiomaUi), CINZA_TEXTO) { onPresenca() }
+            }
 
             Text(
                 text = Textos.get("quem_saca", idiomaUi),
                 color = Color.White,
-                fontSize = 19.sp,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                fontSize = 21.sp,
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                textAlign = TextAlign.Center
             )
             Text(
                 text = Textos.get("saca_quem_direita", idiomaUi),
                 color = CINZA_TEXTO,
                 fontSize = 14.sp,
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
+                textAlign = TextAlign.Center
             )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center
             ) {
-                Botao(Textos.get("esquerda", idiomaUi), VERDE) { onComecar(Lado.ESQUERDA) }
-                Box(modifier = Modifier.width(40.dp))
-                Botao(Textos.get("direita", idiomaUi), VERDE) { onComecar(Lado.DIREITA) }
+                // O botao ja diz o nome de quem saca, para ninguem ter que
+                // traduzir "esquerda" em uma pessoa.
+                listOf(Lado.ESQUERDA to vagas[0], Lado.DIREITA to vagas[2]).forEach { (lado, id) ->
+                    val lugar = Textos.get(if (lado == Lado.ESQUERDA) "esquerda" else "direita", idiomaUi)
+                    val nome = porId[id]?.curto
+                    Botao(if (nome != null) "$nome  .  $lugar" else lugar, VERDE) { onComecar(lado) }
+                    Box(modifier = Modifier.width(24.dp))
+                }
             }
         }
     }
-
-    escolhendo?.let { (lado, posicao) ->
-        // Quem ja esta escalado some da lista, senao a mesma pessoa acaba
-        // nos dois lados da rede ou duas vezes na mesma dupla.
-        val ocupados = (duplaEsquerda.ids + duplaDireita.ids).toSet()
-        val noSlot = if (lado == Lado.ESQUERDA) {
-            if (posicao == 0) duplaEsquerda.a else duplaEsquerda.b
-        } else {
-            if (posicao == 0) duplaDireita.a else duplaDireita.b
-        }
-
-        SeletorDeJogador(
-            jogadores = jogadores.filter { it.id == noSlot || !ocupados.contains(it.id) },
-            titulo = Textos.get("escolher_jogador", idiomaUi),
-            idiomaUi = idiomaUi,
-            versaoFotos = versaoFotos,
-            permitirLimpar = true,
-            onEscolher = { jogador ->
-                val atual = if (lado == Lado.ESQUERDA) duplaEsquerda else duplaDireita
-                val nova = if (posicao == 0) atual.copy(a = jogador?.id) else atual.copy(b = jogador?.id)
-                onMudar(lado, nova)
-                escolhendo = null
-            },
-            onFechar = { escolhendo = null }
-        )
-    }
 }
 
-/**
- * A vaga de cima e quem comeca na quadra da direita. O aplicativo descobre
- * quem saca a partir disso, entao a tela diz com todas as letras, e o botao
- * de trocar conserta sem precisar escolher os dois de novo.
- */
 @Composable
-private fun ColunaLado(
-    titulo: String,
-    dupla: Dupla,
-    jogadores: List<Jogador>,
+private fun VagaDoJogo(
+    jogador: Jogador?,
+    legenda: String,
+    escolhida: Boolean,
     idiomaUi: String,
     versaoFotos: Int,
-    onTrocar: () -> Unit,
-    onSlot: (Int) -> Unit
+    onClique: () -> Unit
 ) {
-    val porId = jogadores.associateBy { it.id }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(titulo, color = VERDE, fontSize = 17.sp, letterSpacing = 2.sp)
-        Box(modifier = Modifier.height(12.dp))
-        Text(
-            Textos.get("comeca_direita", idiomaUi),
-            color = CINZA_TEXTO,
-            fontSize = 12.sp,
-            letterSpacing = 1.5.sp,
-            modifier = Modifier.width(320.dp).padding(start = 4.dp, bottom = 4.dp)
-        )
-        SlotDeJogador(porId[dupla.a], idiomaUi, versaoFotos) { onSlot(0) }
-        Box(modifier = Modifier.height(10.dp))
-        Text(
-            Textos.get("comeca_esquerda", idiomaUi),
-            color = CINZA_TEXTO,
-            fontSize = 12.sp,
-            letterSpacing = 1.5.sp,
-            modifier = Modifier.width(320.dp).padding(start = 4.dp, bottom = 4.dp)
-        )
-        SlotDeJogador(porId[dupla.b], idiomaUi, versaoFotos) { onSlot(1) }
-        if (dupla.a != null && dupla.b != null) {
-            Box(modifier = Modifier.height(6.dp))
-            Botao(Textos.get("trocar_posicao", idiomaUi), CINZA_TEXTO) { onTrocar() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                if (escolhida) AMBAR.copy(alpha = 0.14f) else Color(0xFF151513),
+                RoundedCornerShape(12.dp)
+            )
+            .border(
+                if (escolhida) 3.dp else 1.dp,
+                if (escolhida) AMBAR else CINZA_BORDA,
+                RoundedCornerShape(12.dp)
+            )
+            .clickable { onClique() }
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (jogador != null) {
+            Avatar(jogador, 52.dp, versaoFotos)
+            Box(modifier = Modifier.width(14.dp))
+            Text(
+                jogador.curto,
+                color = Color.White,
+                fontSize = 24.sp,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            Text(legenda, color = CINZA_TEXTO, fontSize = 13.sp)
+        } else {
+            Text(
+                text = "+  " + Textos.get("escolher_jogador", idiomaUi),
+                color = CINZA_TEXTO,
+                fontSize = 18.sp,
+                modifier = Modifier.padding(vertical = 14.dp)
+            )
         }
     }
 }

@@ -2,7 +2,11 @@ package com.kriptobr.placar.tablet
 
 import com.kriptobr.placar.core.EstadoJogo
 import com.kriptobr.placar.core.Evento
+import com.kriptobr.placar.core.JogoDoDia
 import com.kriptobr.placar.core.Lado
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 data class Jogador(
     val id: String,
@@ -74,3 +78,39 @@ fun Partida.estatisticas(): com.kriptobr.placar.core.Estatisticas =
         eventos,
         base ?: com.kriptobr.placar.core.Regras.estadoInicial(primeiroSaque)
     )
+
+/**
+ * Dia de jogo. Vira as quatro da manha, e nao a meia-noite, para uma noite
+ * que passa da meia-noite continuar sendo a mesma noite.
+ */
+fun diaDeJogo(quando: Long): String =
+    SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(quando - 4L * 60 * 60 * 1000))
+
+private const val PONTOS_PARA_CONTAR = 8
+
+/**
+ * Um jogo abandonado so conta como jogado se ja tinha andado: parar em 1 a 0
+ * para recomecar nao pode tirar a vez de ninguem.
+ */
+fun Partida.contaNoRodizio(): Boolean {
+    if (participantes().isEmpty()) return false
+    if (completa) return true
+    val stats = estatisticas()
+    return stats.pontosEsquerda + stats.pontosDireita >= PONTOS_PARA_CONTAR
+}
+
+/** A partida do ponto de vista do rodizio, contando quem entrou e quem saiu. */
+fun Partida.paraRodizio(): JogoDoDia {
+    val formacoes = escalacoes.map { it.esquerda to it.direita } + (duplaEsquerda to duplaDireita)
+    return JogoDoDia(
+        participantes = participantes(),
+        duplas = formacoes
+            .flatMap { (e, d) -> listOf(e.ids.toSet(), d.ids.toSet()) }
+            .filter { it.size == 2 }
+            .distinct(),
+        confrontos = formacoes
+            .flatMap { (e, d) -> e.ids.flatMap { x -> d.ids.map { y -> setOf(x, y) } } }
+            .filter { it.size == 2 }
+            .distinct()
+    )
+}

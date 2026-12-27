@@ -25,11 +25,12 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.kriptobr.placar.core.EstadoJogo
 import com.kriptobr.placar.core.Evento
 import com.kriptobr.placar.core.Formacao
+import com.kriptobr.placar.core.JogoDoDia
 import com.kriptobr.placar.core.Lado
-import com.kriptobr.placar.core.MemoriaRodizio
 import com.kriptobr.placar.core.Origem
 import com.kriptobr.placar.core.Regras
 import com.kriptobr.placar.core.Rodizio
+import com.kriptobr.placar.core.SessaoDoDia
 import org.json.JSONObject
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
         private const val CHAVE_IDIOMA_VOZ = "idioma_voz"
         private const val MS_DESTRAVADO = 8_000L
         private const val CHAVE_SIDE_OUT = "dizer_side_out"
+        private const val CHAVE_VELOCIDADE = "velocidade_voz"
     }
 
     private val eventos: SnapshotStateList<Evento> = mutableStateListOf()
@@ -69,9 +71,16 @@ class MainActivity : ComponentActivity() {
     private var primeiroSaque by mutableStateOf(Lado.ESQUERDA)
     private var estadoBase by mutableStateOf<EstadoJogo?>(null)
 
-    private var presentes by mutableStateOf<Set<String>>(emptySet())
-    private var memoriaRodizio by mutableStateOf(MemoriaRodizio())
-    private var sugestao by mutableStateOf<Formacao?>(null)
+    private var sessao by mutableStateOf(SessaoDoDia())
+    private var partidasDoDia by mutableStateOf<List<Partida>>(emptyList())
+    private var jogosDoDia by mutableStateOf<List<JogoDoDia>>(emptyList())
+    private var opcoes by mutableStateOf<List<Formacao>>(emptyList())
+    private var opcaoAtual by mutableStateOf(0)
+
+    // O proximo jogo e um rascunho ate alguem escolher quem saca. Mexer nele
+    // nao pode alterar o jogo que ainda esta em quadra.
+    private var rascunhoEsquerda by mutableStateOf(Dupla())
+    private var rascunhoDireita by mutableStateOf(Dupla())
 
     private var clientes by mutableStateOf(0)
     private var clientesBle by mutableStateOf(0)
@@ -83,6 +92,7 @@ class MainActivity : ComponentActivity() {
     private var idiomaVoz by mutableStateOf(Textos.EN)
     private var vozIndisponivel by mutableStateOf(false)
     private var dizerSideOut by mutableStateOf(false)
+    private var velocidadeVoz by mutableStateOf(Voz.VELOCIDADE_PADRAO)
     private var versaoFotos by mutableStateOf(0)
     private var ultimaTecla by mutableStateOf("")
     private var codigoUltimaTecla by mutableStateOf<Int?>(null)
@@ -92,7 +102,8 @@ class MainActivity : ComponentActivity() {
     private var telaNovoJogo by mutableStateOf(false)
     private var telaSubstituicao by mutableStateOf(false)
     private var telaJogadores by mutableStateOf(false)
-    private var telaRodizio by mutableStateOf(false)
+    private var telaPresenca by mutableStateOf(false)
+    private var telaDoDia by mutableStateOf(false)
     private var telaHistorico by mutableStateOf(false)
     private var telaEstatisticas by mutableStateOf(false)
     private var telaStatus by mutableStateOf(false)
@@ -143,13 +154,12 @@ class MainActivity : ComponentActivity() {
         repositorio = Repositorio(this)
         carregarPreferencias()
         jogadores.addAll(repositorio.carregarJogadores())
-        val (memoria, presentesSalvos) = repositorio.carregarRodizio()
-        memoriaRodizio = memoria
-        presentes = presentesSalvos
+        sessao = repositorio.carregarSessao()
         enderecoLocal = ipLocal()
         restaurarPartidaEmAndamento()
 
         voz = Voz(this).also { motor ->
+            motor.definirVelocidade(velocidadeVoz)
             motor.iniciar {
                 motor.definirIdioma(idiomaVoz)
                 motor.definirEstiloDeTroca(dizerSideOut)
@@ -205,15 +215,18 @@ class MainActivity : ComponentActivity() {
                     idiomaUi = idiomaUi,
                     idiomaVoz = idiomaVoz,
                     vozIndisponivel = vozIndisponivel,
-                    onNovoGame = { menuAberto = false; confirmandoNovoGame = true },
-                    onInverter = { inverterLados(); menuAberto = false },
-                    onDuplas = { menuAberto = false; telaNovoJogo = true },
-                    onSubstituir = { menuAberto = false; telaSubstituicao = true },
-                    onRodizio = {
-                        sugestao = calcularSugestao(false)
+                    onNovoGame = {
                         menuAberto = false
-                        telaRodizio = true
+                        // So pergunta quando ha mesmo um jogo no meio. Depois
+                        // do fim, o resultado ja esta salvo.
+                        if (emAndamento()) confirmandoNovoGame = true else abrirProximoJogo()
                     },
+                    onInverter = { inverterLados(); menuAberto = false },
+                    onSubstituir = { menuAberto = false; telaSubstituicao = true },
+                    onPresenca = { recarregarDia(); menuAberto = false; telaPresenca = true },
+                    onDia = { recarregarDia(); menuAberto = false; telaDoDia = true },
+                    velocidadeVoz = velocidadeVoz,
+                    onTrocarVelocidade = { trocarVelocidade() },
                     onJogadores = { menuAberto = false; telaJogadores = true },
                     onHistorico = {
                         historico = repositorio.listarPartidas()
@@ -256,7 +269,7 @@ class MainActivity : ComponentActivity() {
                     mensagem = Textos.get("confirmar_novo", idiomaUi),
                     textoSim = Textos.get("sim", idiomaUi),
                     textoNao = Textos.get("nao", idiomaUi),
-                    onSim = { confirmandoNovoGame = false; telaNovoJogo = true },
+                    onSim = { confirmandoNovoGame = false; abrirProximoJogo() },
                     onNao = { confirmandoNovoGame = false }
                 )
             }
@@ -264,14 +277,24 @@ class MainActivity : ComponentActivity() {
             if (telaNovoJogo) {
                 TelaNovoJogo(
                     jogadores = jogadores.toList(),
-                    duplaEsquerda = duplaEsquerda,
-                    duplaDireita = duplaDireita,
+                    duplaEsquerda = rascunhoEsquerda,
+                    duplaDireita = rascunhoDireita,
+                    banco = bancoDoRascunho(),
+                    jogosHoje = { id -> Rodizio.jogosDe(id, jogosDoDia) },
+                    temOutraSugestao = opcoes.size > 1,
                     idiomaUi = idiomaUi,
                     versaoFotos = versaoFotos,
-                    onMudar = { lado, dupla ->
-                        if (lado == Lado.ESQUERDA) duplaEsquerda = dupla else duplaDireita = dupla
-                        salvarAndamento()
+                    onMudar = { esquerda, direita ->
+                        rascunhoEsquerda = esquerda
+                        rascunhoDireita = direita
                     },
+                    onOutraSugestao = { outraSugestao() },
+                    onAnunciar = {
+                        voz.anunciarProximo(
+                            nomesDaDupla(rascunhoEsquerda) to nomesDaDupla(rascunhoDireita)
+                        )
+                    },
+                    onPresenca = { telaNovoJogo = false; telaPresenca = true },
                     onComecar = { saque ->
                         novoGame(saque)
                         telaNovoJogo = false
@@ -282,7 +305,8 @@ class MainActivity : ComponentActivity() {
 
             if (telaSubstituicao) {
                 TelaSubstituicao(
-                    jogadores = jogadores.toList(),
+                    // quem esta aqui hoje aparece antes de quem nao veio
+                    jogadores = jogadores.sortedByDescending { it.id in sessao.presentes },
                     duplaEsquerda = duplaEsquerda,
                     duplaDireita = duplaDireita,
                     idiomaUi = idiomaUi,
@@ -295,6 +319,42 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
+            if (telaPresenca) {
+                TelaPresenca(
+                    jogadores = jogadores.toList(),
+                    sessao = sessao,
+                    jogos = jogosDoDia,
+                    idiomaUi = idiomaUi,
+                    versaoFotos = versaoFotos,
+                    onAlternar = { id -> alternarPresenca(id) },
+                    onMesmos = { marcarOsMesmos() },
+                    onNovoJogador = { telaJogadores = true },
+                    onQuadro = { telaDoDia = true },
+                    onProximo = {
+                        telaPresenca = false
+                        if (emAndamento()) confirmandoNovoGame = true else abrirProximoJogo()
+                    },
+                    onFechar = { telaPresenca = false }
+                )
+            }
+
+            if (telaDoDia) {
+                TelaDoDia(
+                    jogadores = jogadores.toList(),
+                    sessao = sessao,
+                    jogos = jogosDoDia,
+                    partidas = partidasDoDia,
+                    idiomaUi = idiomaUi,
+                    versaoFotos = versaoFotos,
+                    onProximo = {
+                        telaDoDia = false
+                        telaPresenca = false
+                        if (emAndamento()) confirmandoNovoGame = true else abrirProximoJogo()
+                    },
+                    onFechar = { telaDoDia = false }
+                )
+            }
+
             if (telaJogadores) {
                 TelaJogadores(
                     jogadores = jogadores.toList(),
@@ -303,29 +363,6 @@ class MainActivity : ComponentActivity() {
                     onSalvar = { salvarJogador(it) },
                     onExcluir = { excluirJogador(it) },
                     onFechar = { telaJogadores = false }
-                )
-            }
-
-            if (telaRodizio) {
-                TelaRodizio(
-                    jogadores = jogadores.toList(),
-                    presentes = presentes,
-                    memoria = memoriaRodizio,
-                    sugestao = sugestao,
-                    idiomaUi = idiomaUi,
-                    versaoFotos = versaoFotos,
-                    onAlternarPresenca = { id ->
-                        presentes = if (presentes.contains(id)) presentes - id else presentes + id
-                        repositorio.salvarRodizio(memoriaRodizio, presentes)
-                        sugestao = calcularSugestao(false)
-                    },
-                    onSortear = { sugestao = calcularSugestao(true) },
-                    onAceitar = { formacao ->
-                        aceitarFormacao(formacao)
-                        telaRodizio = false
-                        telaNovoJogo = true
-                    },
-                    onFechar = { telaRodizio = false }
                 )
             }
 
@@ -439,10 +476,25 @@ class MainActivity : ComponentActivity() {
                     idiomaUi = idiomaUi,
                     aviso = avisoResultado,
                     mostrarNovoGame = partidaEncerrada != null,
+                    proximo = opcoes.getOrNull(opcaoAtual),
+                    fora = opcoes.getOrNull(opcaoAtual)
+                        ?.let { escolhida -> sessao.presentes.filter { it !in escolhida.todos } }
+                        ?: emptyList(),
+                    temOutraSugestao = opcoes.size > 1,
+                    versaoFotos = versaoFotos,
+                    onOutraSugestao = { outraSugestao() },
+                    onPresenca = {
+                        partidaEncerrada = null
+                        avisoResultado = ""
+                        telaPresenca = true
+                    },
                     onEmail = { enviarEmail(paraMostrar) },
                     onNovoGame = {
                         partidaEncerrada = null
                         avisoResultado = ""
+                        // sem recalcular: comeca o jogo que acabou de ser
+                        // mostrado e falado
+                        usarSugestao()
                         telaNovoJogo = true
                     },
                     onFechar = {
@@ -564,16 +616,21 @@ class MainActivity : ComponentActivity() {
             eventos.add(Evento(id = id, vencedor = vencedor, origem = origem, ts = agora))
             val novo = estadoAtual()
 
+            // Encerra antes de falar, porque a fala do fim ja diz quem joga
+            // a seguir.
+            salvarAndamento()
+            if (novo.encerrado) encerrarPartida()
+
             voz.anunciar(
                 anterior,
                 novo,
                 nomeDoSacador(novo),
-                novo.vencedor?.let { nomesFalados(it) } ?: ""
+                novo.vencedor?.let { nomesFalados(it) } ?: "",
+                opcoes.getOrNull(opcaoAtual)
+                    ?.takeIf { novo.encerrado }
+                    ?.let { nomesDosIds(it.esquerda) to nomesDosIds(it.direita) }
             )
             transmitirEstado()
-            salvarAndamento()
-
-            if (novo.encerrado) encerrarPartida()
         }
     }
 
@@ -605,14 +662,18 @@ class MainActivity : ComponentActivity() {
         repositorio.limparAtual()
         partidaEncerrada = partida
         avisoResultado = ""
+        recarregarDia()
+        calcularSugestoes()
     }
+
+    private fun emAndamento(): Boolean =
+        (eventos.isNotEmpty() || estadoBase != null) && !estadoAtual().encerrado
 
     private fun novoGame(saqueInicial: Lado) {
         // Se o game ja terminou, encerrarPartida() gravou a versao completa.
         // Regravar aqui sobrescreveria aquele arquivo com uma copia incompleta,
         // porque os dois usam o mesmo id e o mesmo nome de arquivo.
-        val emAndamento = eventos.isNotEmpty() && !estadoAtual().encerrado
-        if (emAndamento) {
+        if (emAndamento()) {
             repositorio.salvarPartida(montarPartida(fim = null, completa = false))
         }
         voz.cancelarPendente()
@@ -625,6 +686,16 @@ class MainActivity : ComponentActivity() {
         idPartida = UUID.randomUUID().toString()
         inicioPartida = System.currentTimeMillis()
         primeiroSaque = saqueInicial
+        // So agora o rascunho vira o jogo: o anterior ja foi gravado acima com
+        // quem de fato estava jogando.
+        duplaEsquerda = rascunhoEsquerda
+        duplaDireita = rascunhoDireita
+        recarregarDia()
+        // Quem entra em quadra esta presente, mesmo que ninguem tenha marcado.
+        (duplaEsquerda.ids + duplaDireita.ids).forEach {
+            sessao = Rodizio.chegou(sessao, it, jogosDoDia)
+        }
+        repositorio.salvarSessao(sessao)
         travado = true
         escalacoes.add(Escalacao(inicioPartida, duplaEsquerda, duplaDireita))
         repositorio.limparAtual()
@@ -642,6 +713,10 @@ class MainActivity : ComponentActivity() {
             else duplaDireita.copy(b = entrando.id)
         }
         escalacoes.add(Escalacao(System.currentTimeMillis(), duplaEsquerda, duplaDireita))
+        sessao = Rodizio.chegou(sessao, entrando.id, jogosDoDia)
+        repositorio.salvarSessao(sessao)
+        // sem isto o relogio mostrava o nome antigo ate o ponto seguinte
+        transmitirEstado()
         salvarAndamento()
     }
 
@@ -716,21 +791,112 @@ class MainActivity : ComponentActivity() {
 
     // ---------- rodizio ----------
 
-    private fun calcularSugestao(embaralhar: Boolean): Formacao? =
-        Rodizio.sugerir(presentes.toList(), memoriaRodizio, embaralhar)
+    override fun onResume() {
+        super.onResume()
+        abrirDia()
+    }
 
-    private fun aceitarFormacao(formacao: Formacao) {
-        duplaEsquerda = Dupla(formacao.esquerda.getOrNull(0), formacao.esquerda.getOrNull(1))
-        duplaDireita = Dupla(formacao.direita.getOrNull(0), formacao.direita.getOrNull(1))
-        memoriaRodizio = Rodizio.registrar(memoriaRodizio, formacao)
-        repositorio.salvarRodizio(memoriaRodizio, presentes)
+    /**
+     * No primeiro uso de cada dia, a lista de presentes comeca vazia e a tela
+     * de presenca abre sozinha. Roda ao voltar para o aplicativo, porque o
+     * tablet costuma ficar com ele aberto de um dia para o outro.
+     */
+    private fun abrirDia() {
+        val hoje = diaDeJogo(System.currentTimeMillis())
+        val virou = sessao.dia != hoje
+        if (virou) {
+            sessao = SessaoDoDia(
+                dia = hoje,
+                ultimaPresenca = sessao.presentes.ifEmpty { sessao.ultimaPresenca }
+            )
+            repositorio.salvarSessao(sessao)
+        }
+        recarregarDia()
+        if (virou && jogadores.size >= 4 && !emAndamento()) {
+            partidaEncerrada = null
+            telaPresenca = true
+        }
+    }
+
+    /** Os jogos de hoje vem sempre das partidas salvas, nunca de uma conta paralela. */
+    private fun recarregarDia() {
+        val hoje = diaDeJogo(System.currentTimeMillis())
+        partidasDoDia = repositorio.listarPartidas(60)
+            .filter { diaDeJogo(it.inicio) == hoje && it.contaNoRodizio() }
+            .sortedBy { it.inicio }
+        jogosDoDia = partidasDoDia.map { it.paraRodizio() }
+    }
+
+    private fun calcularSugestoes() {
+        val conhecidos = jogadores.map { it.id }.toSet()
+        val valida = sessao.copy(presentes = sessao.presentes.filter { it in conhecidos })
+        // Montar o proximo com um jogo ainda em quadra: ele ja conta.
+        val emQuadra = if (emAndamento()) {
+            montarPartida(fim = null, completa = false)
+                .takeIf { it.contaNoRodizio() }
+                ?.paraRodizio()
+        } else null
+        // Desfazer o ponto final deixa a partida salva e em quadra ao mesmo
+        // tempo. Sem este filtro ela contaria duas vezes.
+        val anteriores = partidasDoDia
+            .filter { emQuadra == null || it.id != idPartida }
+            .map { it.paraRodizio() }
+        opcoes = Rodizio.sugestoes(valida, anteriores + listOfNotNull(emQuadra))
+        opcaoAtual = 0
+    }
+
+    private fun abrirProximoJogo() {
+        recarregarDia()
+        calcularSugestoes()
+        usarSugestao()
+        telaNovoJogo = true
+    }
+
+    /** Sem sugestao, parte de quem esta em quadra, que e melhor que vazio. */
+    private fun usarSugestao() {
+        val formacao = opcoes.getOrNull(opcaoAtual)
+        rascunhoEsquerda = formacao?.let { Dupla(it.esquerda[0], it.esquerda[1]) } ?: duplaEsquerda
+        rascunhoDireita = formacao?.let { Dupla(it.direita[0], it.direita[1]) } ?: duplaDireita
+    }
+
+    private fun outraSugestao() {
+        if (opcoes.isEmpty()) return
+        opcaoAtual = (opcaoAtual + 1) % opcoes.size
+        usarSugestao()
+    }
+
+    /** Quem pode entrar: os presentes, ou todo mundo se ninguem foi marcado. */
+    private fun bancoDoRascunho(): List<Jogador> {
+        val escalados = rascunhoEsquerda.ids + rascunhoDireita.ids
+        val presentes = sessao.presentes
+        return jogadores
+            .filter { it.id !in escalados && (presentes.size < 4 || it.id in presentes) }
+            .sortedBy { Rodizio.jogosDe(it.id, jogosDoDia) }
+    }
+
+    private fun alternarPresenca(id: String) {
+        sessao = if (id in sessao.presentes) Rodizio.saiu(sessao, id, jogosDoDia)
+            else Rodizio.chegou(sessao, id, jogosDoDia)
+        repositorio.salvarSessao(sessao)
+    }
+
+    private fun marcarOsMesmos() {
+        val conhecidos = jogadores.map { it.id }.toSet()
+        sessao.ultimaPresenca.filter { it in conhecidos }.forEach {
+            sessao = Rodizio.chegou(sessao, it, jogosDoDia)
+        }
+        repositorio.salvarSessao(sessao)
     }
 
     // ---------- jogadores ----------
 
     private fun salvarJogador(jogador: Jogador) {
         val indice = jogadores.indexOfFirst { it.id == jogador.id }
-        if (indice >= 0) jogadores[indice] = jogador else jogadores.add(jogador)
+        if (indice >= 0) jogadores[indice] = jogador else {
+            jogadores.add(jogador)
+            // Cadastrado a partir da lista de presenca: e porque esta aqui.
+            if (telaPresenca) alternarPresenca(jogador.id)
+        }
         jogadores.sortBy { it.nome.lowercase() }
         repositorio.salvarJogadores(jogadores.toList())
         versaoFotos += 1
@@ -740,7 +906,10 @@ class MainActivity : ComponentActivity() {
         jogadores.removeAll { it.id == jogador.id }
         runCatching { repositorio.arquivoFoto(jogador.id).delete() }
         repositorio.salvarJogadores(jogadores.toList())
-        presentes = presentes - jogador.id
+        if (jogador.id in sessao.presentes) {
+            sessao = Rodizio.saiu(sessao, jogador.id, jogosDoDia)
+            repositorio.salvarSessao(sessao)
+        }
         if (duplaEsquerda.a == jogador.id) duplaEsquerda = duplaEsquerda.copy(a = null)
         if (duplaEsquerda.b == jogador.id) duplaEsquerda = duplaEsquerda.copy(b = null)
         if (duplaDireita.a == jogador.id) duplaDireita = duplaDireita.copy(a = null)
@@ -765,10 +934,14 @@ class MainActivity : ComponentActivity() {
 
     /** "Mike and Sarah" para a voz. O "&" da tela vira palavra no idioma da voz. */
     private fun nomesFalados(lado: Lado): String {
-        val dupla = if (lado == Lado.ESQUERDA) duplaEsquerda else duplaDireita
-        val nomes = dupla.ids.mapNotNull { id -> jogadores.firstOrNull { it.id == id }?.curto }
-        return nomes.joinToString(if (idiomaVoz == Textos.PT) " e " else " and ")
+        return nomesDaDupla(if (lado == Lado.ESQUERDA) duplaEsquerda else duplaDireita)
     }
+
+    private fun nomesDaDupla(dupla: Dupla): String = nomesDosIds(dupla.ids)
+
+    private fun nomesDosIds(ids: List<String>): String =
+        ids.mapNotNull { id -> jogadores.firstOrNull { it.id == id }?.curto }
+            .joinToString(if (idiomaVoz == Textos.PT) " e " else " and ")
 
     private fun nomeDoLado(lado: Lado): String {
         val dupla = if (lado == Lado.ESQUERDA) duplaEsquerda else duplaDireita
@@ -803,9 +976,7 @@ class MainActivity : ComponentActivity() {
         jogadores.clear()
         jogadores.addAll(repositorio.carregarJogadores())
 
-        val (memoria, presentesSalvos) = repositorio.carregarRodizio()
-        memoriaRodizio = memoria
-        presentes = presentesSalvos
+        sessao = repositorio.carregarSessao()
 
         eventos.clear()
         escalacoes.clear()
@@ -814,6 +985,7 @@ class MainActivity : ComponentActivity() {
         restaurarPartidaEmAndamento()
 
         historico = repositorio.listarPartidas()
+        abrirDia()
         versaoFotos += 1
         transmitirEstado()
     }
@@ -874,6 +1046,15 @@ class MainActivity : ComponentActivity() {
         salvarPreferencias()
     }
 
+    /** Cada toque passa para a proxima velocidade e fala um placar de amostra. */
+    private fun trocarVelocidade() {
+        val lista = Voz.VELOCIDADES
+        velocidadeVoz = lista[(lista.indexOf(velocidadeVoz) + 1) % lista.size]
+        voz.definirVelocidade(velocidadeVoz)
+        voz.falarAmostra()
+        salvarPreferencias()
+    }
+
     private fun trocarIdiomaTela() {
         idiomaUi = if (idiomaUi == Textos.EN) Textos.PT else Textos.EN
         salvarPreferencias()
@@ -885,6 +1066,7 @@ class MainActivity : ComponentActivity() {
         idiomaUi = prefs.getString(CHAVE_IDIOMA_UI, Textos.EN) ?: Textos.EN
         idiomaVoz = prefs.getString(CHAVE_IDIOMA_VOZ, Textos.EN) ?: Textos.EN
         dizerSideOut = prefs.getBoolean(CHAVE_SIDE_OUT, false)
+        velocidadeVoz = prefs.getFloat(CHAVE_VELOCIDADE, Voz.VELOCIDADE_PADRAO)
     }
 
     private fun salvarPreferencias() {
@@ -892,6 +1074,7 @@ class MainActivity : ComponentActivity() {
             .putString(CHAVE_IDIOMA_UI, idiomaUi)
             .putString(CHAVE_IDIOMA_VOZ, idiomaVoz)
             .putBoolean(CHAVE_SIDE_OUT, dizerSideOut)
+            .putFloat(CHAVE_VELOCIDADE, velocidadeVoz)
             .apply()
     }
 
